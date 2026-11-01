@@ -8,6 +8,7 @@
 
 import Combine
 import Defaults
+import NotchyCat
 import SwiftUI
 
 @MainActor
@@ -15,6 +16,7 @@ struct ContentView: View {
     @EnvironmentObject var vm: BoringViewModel
 
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @ObservedObject var sessions = SessionsController.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
 
@@ -105,7 +107,10 @@ struct ContentView: View {
                                 handleUpGesture(translation: translation, phase: phase)
                             }
                     }
+                    .onAppear { CatController.shared.setClosed(vm.notchState == .closed, notch: vm) }
+                    .onDisappear { CatController.shared.setClosed(false, notch: vm) }
                     .onChange(of: vm.notchState) { _, newState in
+                        CatController.shared.setClosed(newState == .closed, notch: vm)
                         if newState == .closed && isHovering {
                             withAnimation {
                                 isHovering = false
@@ -151,7 +156,14 @@ struct ContentView: View {
                         .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
                 } else {
                     HStack(spacing: 0) {
-                        Color.clear.frame(width: 26)
+                        CatView(animator: CatController.shared.animator, height: 14)
+                            .frame(width: 26)
+                            .overlay(alignment: .topTrailing) {
+                                if sessions.flashSessionId != nil {
+                                    Circle().fill(.green).frame(width: 6, height: 6)
+                                        .transition(.scale.combined(with: .opacity))
+                                }
+                            }
                         Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
                         ClosedQuotaRing()
                             .frame(width: 14, height: 14)
@@ -164,7 +176,7 @@ struct ContentView: View {
                 VStack {
                     switch coordinator.currentView {
                     case .sessions:
-                        ModulePlaceholderView(title: "Sessions Claude Code")
+                        SessionsView()
                     case .usage:
                         UsageView()
                     }

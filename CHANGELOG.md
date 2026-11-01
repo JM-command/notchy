@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.2.0] - 2026-11-01 03:15
+
+### Phase 5 : Sessions Claude Code et chat CPU
+
+- **Ajouté**: Packages locaux `Packages/NotchyBridge` (NotchyShared, SessionCore, NotchyHooks, notchy-bridge) et `Packages/NotchyCat`, tests exécutables avec `swift test`
+- **Ajouté**: Build phase qui compile `notchy-bridge` et l'embarque dans `Contents/Helpers`
+- **Ajouté**: Serveur de socket des hooks démarré au lancement, arrêté à la sortie
+- **Ajouté**: Onglet Sessions (dossier, état, dernier message) et carte Approuver/Refuser qui ouvre la notch à chaque PermissionRequest
+- **Ajouté**: Flash vert discret dans la barre fermée à la fin d'une session
+- **Ajouté**: Chat CPU dans la barre fermée, en pause quand aucune notch fermée n'est visible
+- **Ajouté**: Section « Hooks Claude Code » dans les réglages : dry-run affiché, confirmation explicite, désinstallation
+- **Modifié**: Script sandboxing désactivé pour la build phase du bridge
+
 ## [0.1.0] - 2026-11-01 03:00
 
 ### Phase 0 : Base Boring Notch

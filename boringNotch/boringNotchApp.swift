@@ -56,6 +56,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SessionsController.shared.stop()
+        CatController.shared.stop()
         NotificationCenter.default.removeObserver(self)
         if let observer = screenLockedObserver {
             DistributedNotificationCenter.default().removeObserver(observer)
@@ -66,6 +68,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             screenUnlockedObserver = nil
         }
         cleanupWindows()
+    }
+
+    /// Une permission attend une réponse : ouvre la notch sur l'onglet Sessions (écran principal en multi-écrans).
+    @MainActor
+    func openNotchForPermission() {
+        coordinator.currentView = .sessions
+        let targets: [BoringViewModel]
+        if Defaults[.showOnAllDisplays] {
+            let main = NSScreen.main?.displayUUID.flatMap { viewModels[$0] }
+            targets = main.map { [$0] } ?? Array(viewModels.values)
+        } else {
+            targets = [vm]
+        }
+        for target in targets where target.notchState == .closed {
+            withAnimation(.interactiveSpring(response: 0.38, dampingFraction: 0.8)) { target.open() }
+        }
     }
 
     @MainActor
@@ -186,6 +204,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UsageStore.shared.start()
+        CatController.shared.start()
+        SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
+        SessionsController.shared.start()
 
         NotificationCenter.default.addObserver(
             self,
