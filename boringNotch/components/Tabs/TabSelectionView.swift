@@ -16,7 +16,9 @@ struct TabModel: Identifiable {
 
 let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
+    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
+    TabModel(label: "Sessions", icon: "terminal.fill", view: .sessions),
+    TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage)
 ]
 
 struct TabSelectionView: View {
@@ -47,6 +49,18 @@ struct TabSelectionView: View {
             }
         }
         .clipShape(Capsule())
+    }
+}
+
+/// Écran vide en attendant l'implémentation du module.
+struct ModulePlaceholderView: View {
+    let title: String
+
+    var body: some View {
+        Text("\(title) : bientôt")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

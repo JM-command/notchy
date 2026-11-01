@@ -349,6 +349,10 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .sessions:
+                        ModulePlaceholderView(title: "Sessions Claude Code")
+                    case .usage:
+                        ModulePlaceholderView(title: "Usage")
                     }
                 }
                 .transition(
