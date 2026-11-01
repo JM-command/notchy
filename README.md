@@ -72,7 +72,7 @@ cd notchy/app
 open boringNotch.xcodeproj   # schéma boringNotch, produit Notchy.app
 ```
 
-Produire le DMG (build Release arm64, signature ad hoc, dans `dist/Notchy.dmg`) :
+Produire le DMG (build Release arm64, dans `dist/Notchy.dmg`). La signature utilise un certificat local auto-signé nommé « Notchy Local Signing » s'il existe dans ton trousseau (identité stable, les permissions macOS survivent aux mises à jour), sinon une signature ad hoc. Ce certificat n'est pas fourni : crée le tien, il ne remplace pas une notarisation Apple :
 
 ```bash
 Scripts/make-dmg.sh

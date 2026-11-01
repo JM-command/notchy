@@ -21,7 +21,11 @@ echo "==> Build Release (arm64, signature ad hoc)"
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual build -quiet
 APP="$DD/Build/Products/Release/$APP_NAME.app"
 [ -d "$APP" ] || { echo "App introuvable : $APP"; exit 1; }
-codesign --force --deep --sign - --preserve-metadata=entitlements "$APP"
+# Certificat local "Notchy Local Signing" s'il existe (identité stable, les permissions macOS survivent aux mises à jour), sinon ad hoc
+SIGN_ID="-"
+security find-identity -v -p codesigning | grep -q "Notchy Local Signing" && SIGN_ID="Notchy Local Signing"
+echo "==> Signature : $SIGN_ID"
+codesign --force --deep --sign "$SIGN_ID" --preserve-metadata=entitlements "$APP"
 
 echo "==> Fond et icône de volume"
 mkdir -p "$WORK/bg" "$WORK/icon.iconset" "$DIST"

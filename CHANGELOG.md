@@ -8,6 +8,7 @@ Toutes les modifications notables de Notchy sont documentées ici.
 
 - **Corrigé**: Chat uniquement à droite du header (plus d'onglet Chat en double à gauche), ordre Capture, Chat, point d'enregistrement, réglages
 - **Ajouté**: Variable Debug `NOTCHY_SETTINGS_HEIGHT` pour les captures
+- **Modifié**: DMG signé avec un certificat local stable (« Notchy Local Signing »), les permissions macOS ne sautent plus à chaque version
 
 ## [0.11.8] - 2026-11-01 18:30
 
