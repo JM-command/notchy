@@ -61,6 +61,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var isScreenLocked: Bool = false
     private var windowScreenDidChangeObserver: Any?
     private var moduleObservers = Set<AnyCancellable>()
+    private let depotWatcher = DepotDragWatcher()
+    private var dragOpenedModels: [BoringViewModel] = []
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
@@ -73,6 +75,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if Defaults[.moduleUsage] { UsageStore.shared.start() } else { UsageStore.shared.stop() }
         if Defaults[.moduleChat] { CatController.shared.start() } else { CatController.shared.stop() }
         if Defaults[.moduleScreenTools] { ScreenToolsModule.shared.start() } else { ScreenToolsModule.shared.stop() }
+        if Defaults[.moduleDepot] {
+            DepotController.shared.start()
+            depotWatcher.onEnter = { [weak self] screen in self?.openNotchForDrag(on: screen) }
+            depotWatcher.onEnd = { [weak self] in self?.closeNotchesOpenedByDrag() }
+            depotWatcher.start()
+        } else {
+            depotWatcher.stop()
+            DepotController.shared.stop()
+        }
         let tabsOn = enabledTabs().map(\.view)
         if let first = tabsOn.first, !tabsOn.contains(coordinator.currentView) { coordinator.currentView = first }
     }
@@ -97,6 +108,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 guard let self else { return }
                 for target in (Defaults[.showOnAllDisplays] ? Array(self.viewModels.values) : [self.vm]) { target.close() }
+            }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.depotTab"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.coordinator.currentView = .depot
+                for target in (Defaults[.showOnAllDisplays] ? Array(self?.viewModels.values ?? [:].values) : [self?.vm].compactMap { $0 }) { target.refreshOpenHeight() }
+            }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.depotDrop"), object: nil, queue: .main) { note in
+            let kind = note.userInfo?["kind"] as? String ?? ""
+            let value = note.userInfo?["value"] as? String ?? ""
+            Task { @MainActor in
+                let provider: NSItemProvider?
+                switch kind {
+                case "file": provider = NSItemProvider(contentsOf: URL(fileURLWithPath: value))
+                case "text": provider = NSItemProvider(object: value as NSString)
+                case "image": provider = NSImage(contentsOfFile: value).map { NSItemProvider(object: $0) }
+                default: provider = nil
+                }
+                if let provider { DepotController.shared.ingest([provider]) }
             }
         }
         center.addObserver(forName: .init("ch.irixia.notchy.debug.describe"), object: nil, queue: .main) { [weak self] _ in
@@ -154,6 +185,37 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         for target in targets where target.notchState == .closed {
             withAnimation(.interactiveSpring(response: 0.38, dampingFraction: 0.8)) { target.open() }
+        }
+    }
+
+    /// Un contenu glissé entre dans la zone de la notch : elle s'ouvre sur l'onglet Dépôt.
+    @MainActor
+    func openNotchForDrag(on screen: NSScreen) {
+        guard !RecordingMode.shared.isOn, let uuid = screen.displayUUID else { return }
+        let target: BoringViewModel?
+        if Defaults[.showOnAllDisplays] {
+            target = viewModels[uuid]
+        } else {
+            target = (window?.screen == screen) ? vm : nil
+        }
+        guard let target, target.notchState == .closed else { return }
+        coordinator.currentView = .depot
+        dragOpenedModels.append(target)
+        withAnimation(.interactiveSpring(response: 0.38, dampingFraction: 0.8)) { target.open() }
+    }
+
+    /// Glisser terminé sans dépôt : la notch ouverte par le glisser se referme si la souris est ailleurs.
+    @MainActor
+    func closeNotchesOpenedByDrag() {
+        let models = dragOpenedModels
+        dragOpenedModels = []
+        guard !models.isEmpty else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            for model in models where model.notchState == .open && !model.isMouseHovering()
+                && !SessionsController.shared.hasPendingInteraction {
+                model.close()
+            }
         }
     }
 
@@ -277,7 +339,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()
-        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, options: [])
+        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, options: [])
             .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }
             .store(in: &moduleObservers)
 

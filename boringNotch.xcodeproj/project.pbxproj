@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4E5B004244657030746F7901 /* DepotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B005044657030746F7901 /* DepotCore */; };
 		111BEA612ED09B1B0079DD4E /* NSScreen+UUID.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111BEA602ED09B1B0079DD4E /* NSScreen+UUID.swift */; };
 		112FB7352CCF16F70015238C /* NotchSpaceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112FB7342CCF16F70015238C /* NotchSpaceManager.swift */; };
 		1160F8D82DD98230006FBB94 /* NotchShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1160F8D72DD98230006FBB94 /* NotchShape.swift */; };
@@ -98,6 +99,7 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		4E5A00052F00000100AABB05 /* Depot */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Depot; sourceTree = "<group>"; };
 		112FB72F2CCF12CC0015238C /* private */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = private; sourceTree = "<group>"; };
 		4E5A00012F00000100AABB01 /* Usage */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Usage; sourceTree = "<group>"; };
 		4E5A00022F00000100AABB02 /* Sessions */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Sessions; sourceTree = "<group>"; };
@@ -119,6 +121,7 @@
 				4E5B00424E6F74636879486F /* NotchyHooks in Frameworks */,
 				4E5B00424E6F746368794361 /* NotchyCat in Frameworks */,
 				4E5B00425363726E5400A001 /* ScreenTools in Frameworks */,
+				4E5B004244657030746F7901 /* DepotCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -279,6 +282,7 @@
 				14CEF41B2C5CAED400855D72 /* Preview Content */,
 				112FB72F2CCF12CC0015238C /* private */,
 				4E5A00012F00000100AABB01 /* Usage */,
+				4E5A00052F00000100AABB05 /* Depot */,
 				4E5A00022F00000100AABB02 /* Sessions */,
 				4E5A00032F00000100AABB03 /* Modules */,
 				4E5A00042F00000100AABB04 /* SettingsUI */,
@@ -439,6 +443,7 @@
 			fileSystemSynchronizedGroups = (
 				112FB72F2CCF12CC0015238C /* private */,
 				4E5A00012F00000100AABB01 /* Usage */,
+				4E5A00052F00000100AABB05 /* Depot */,
 				4E5A00022F00000100AABB02 /* Sessions */,
 				4E5A00032F00000100AABB03 /* Modules */,
 				4E5A00042F00000100AABB04 /* SettingsUI */,
@@ -454,6 +459,7 @@
 				4E5B00504E6F74636879486F /* NotchyHooks */,
 				4E5B00504E6F746368794361 /* NotchyCat */,
 				4E5B00505363726E5400A001 /* ScreenTools */,
+				4E5B005044657030746F7901 /* DepotCore */,
 			);
 			productName = dynamicNotch;
 			productReference = 14CEF4122C5CAED300855D72 /* Boring Notch.app */;
@@ -492,6 +498,7 @@
 				4E5B00524E6F746368794272 /* XCLocalSwiftPackageReference "Packages/NotchyBridge" */,
 				4E5B00524E6F746368794361 /* XCLocalSwiftPackageReference "Packages/NotchyCat" */,
 				4E5B00525363726E5400A001 /* XCLocalSwiftPackageReference "Packages/ScreenTools" */,
+				4E5B005244657030746F7901 /* XCLocalSwiftPackageReference "Packages/NotchyDepot" */,
 			);
 			productRefGroup = 14CEF4132C5CAED300855D72 /* Products */;
 			projectDirPath = "";
@@ -840,6 +847,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/ScreenTools;
 		};
+		4E5B005244657030746F7901 /* XCLocalSwiftPackageReference "Packages/NotchyDepot" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/NotchyDepot;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -922,6 +933,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4E5B00525363726E5400A001 /* XCLocalSwiftPackageReference "Packages/ScreenTools" */;
 			productName = ScreenTools;
+		};
+		4E5B005044657030746F7901 /* DepotCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4E5B005244657030746F7901 /* XCLocalSwiftPackageReference "Packages/NotchyDepot" */;
+			productName = DepotCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

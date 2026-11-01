@@ -62,6 +62,7 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
         case .usage: UsagePage()
+        case .depot: DepotPage()
         case .chat: ChatPage()
         case .screenTools:
             Form {

@@ -8,7 +8,7 @@
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
-    case general, modules, sessions, usage, chat, screenTools, recording, about
+    case general, modules, sessions, usage, depot, chat, screenTools, recording, about
 
     var id: String { rawValue }
 
@@ -18,6 +18,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .modules: return "Modules"
         case .sessions: return "Sessions et hooks"
         case .usage: return "Usage"
+        case .depot: return "Dépôt"
         case .chat: return "Chat"
         case .screenTools: return "Outils d'écran"
         case .recording: return "Mode enregistrement"
@@ -31,6 +32,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .modules: return "Active uniquement ce que tu utilises."
         case .sessions: return "Suis tes agents de code et réponds à leurs demandes depuis la notch."
         case .usage: return "Quotas et consommation de tes outils, en un coup d'œil."
+        case .depot: return "Étagère temporaire : glisse un élément sur la notch, reprends-le plus tard."
         case .chat: return "Le chat de la barre fermée court selon la charge du processeur."
         case .screenTools: return "Spotlight, zoom et dessin par raccourci clavier."
         case .recording: return "Masque la notch et le chat des captures et des enregistrements."
@@ -44,6 +46,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .modules: return "square.grid.2x2.fill"
         case .sessions: return "terminal.fill"
         case .usage: return "gauge.with.dots.needle.67percent"
+        case .depot: return "tray.full.fill"
         case .chat: return "cat.fill"
         case .screenTools: return "scribble.variable"
         case .recording: return "record.circle.fill"
@@ -57,6 +60,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .modules: return Color(red: 0.36, green: 0.40, blue: 0.95)
         case .sessions: return Color(red: 0.12, green: 0.14, blue: 0.20)
         case .usage: return Color(red: 0.98, green: 0.58, blue: 0.16)
+        case .depot: return Color(red: 0.05, green: 0.65, blue: 0.80)
         case .chat: return Color(red: 0.20, green: 0.74, blue: 0.52)
         case .screenTools: return Color(red: 0.55, green: 0.36, blue: 0.96)
         case .recording: return Color(red: 0.93, green: 0.27, blue: 0.30)
@@ -67,7 +71,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
     /// Groupes de la barre latérale.
     static let groups: [(title: String?, tabs: [SettingsTab])] = [
         (nil, [.general, .modules]),
-        ("Fonctions", [.sessions, .usage, .chat, .screenTools, .recording]),
+        ("Fonctions", [.sessions, .usage, .depot, .chat, .screenTools, .recording]),
         (nil, [.about]),
     ]
 }

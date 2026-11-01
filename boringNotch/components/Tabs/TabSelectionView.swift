@@ -17,7 +17,8 @@ struct TabModel: Identifiable {
 
 let allTabs = [
     TabModel(label: "Sessions", icon: "terminal.fill", view: .sessions),
-    TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage)
+    TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage),
+    TabModel(label: "Dépôt", icon: "tray.full.fill", view: .depot)
 ]
 
 /// Onglets des modules actifs.
@@ -26,6 +27,7 @@ let allTabs = [
         switch tab.view {
         case .sessions: return Defaults[.moduleSessions]
         case .usage: return Defaults[.moduleUsage]
+        case .depot: return Defaults[.moduleDepot]
         }
     }
 }
@@ -35,6 +37,7 @@ struct TabSelectionView: View {
     @Namespace var animation
     @Default(.moduleSessions) private var sessionsEnabled
     @Default(.moduleUsage) private var usageEnabled
+    @Default(.moduleDepot) private var depotEnabled
     var body: some View {
         HStack(spacing: 0) {
             ForEach(enabledTabs()) { tab in

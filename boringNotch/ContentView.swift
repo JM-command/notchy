@@ -22,6 +22,8 @@ struct ContentView: View {
     @Default(.moduleSessions) private var sessionsEnabled
     @Default(.moduleUsage) private var usageEnabled
     @Default(.moduleChat) private var chatEnabled
+    @Default(.moduleDepot) private var depotEnabled
+    @ObservedObject var depot = DepotController.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
 
@@ -95,6 +97,12 @@ struct ContentView: View {
                             .animation(.smooth(duration: 0.3), value: vm.notchSize.height)
                     }
                     .contentShape(Rectangle())
+                    .conditionalModifier(depotEnabled) { view in
+                        view.onDrop(of: [.fileURL, .image, .url, .utf8PlainText, .plainText],
+                                    isTargeted: $depot.isTargeted) { providers in
+                            handleDepotDrop(providers)
+                        }
+                    }
                     .onHover { hovering in
                         handleHover(hovering)
                     }
@@ -212,6 +220,8 @@ struct ContentView: View {
                             SessionsView()
                         case .usage:
                             UsageView()
+                        case .depot:
+                            DepotView()
                         }
                     }
                 }
@@ -232,6 +242,15 @@ struct ContentView: View {
         let screen = vm.screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
         let hasNotch = (screen?.safeAreaInsets.top ?? 0) > 0
         return hasNotch ? vm.closedNotchSize.width + 8 : vm.closedNotchSize.width - 20
+    }
+
+    /// Dépôt d'un élément sur la notch (fermée ou ouverte) : copie, puis ouverture sur l'onglet Dépôt.
+    private func handleDepotDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard !depot.isDraggingOut else { return false }
+        depot.ingest(providers)
+        coordinator.currentView = .depot
+        if vm.notchState == .closed { doOpen() }
+        return true
     }
 
     private func doOpen() {

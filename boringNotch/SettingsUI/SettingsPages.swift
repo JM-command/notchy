@@ -56,6 +56,9 @@ struct ModulesPage: View {
                 ModuleToggleRow(symbol: SettingsTab.usage.symbol, tint: SettingsTab.usage.tint,
                                 title: "Usage et quotas", detail: "Onglet Usage et anneau de quota.",
                                 key: .moduleUsage)
+                ModuleToggleRow(symbol: SettingsTab.depot.symbol, tint: SettingsTab.depot.tint,
+                                title: "Dépôt de fichiers", detail: "Étagère temporaire : fichiers, images et texte.",
+                                key: .moduleDepot)
                 ModuleToggleRow(symbol: SettingsTab.chat.symbol, tint: SettingsTab.chat.tint,
                                 title: "Chat dans la notch", detail: "Animation selon le processeur.",
                                 key: .moduleChat)

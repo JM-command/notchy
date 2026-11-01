@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.7.0] - 2026-11-01 04:35
+
+### Phase 12 : Dépôt de fichiers temporaire
+
+- **Ajouté**: Module Dépôt (étagère) : glisser un fichier, une image ou du texte sur la notch, fermée ou ouverte, l'ouvre sur l'onglet Dépôt et en garde une copie
+- **Ajouté**: Reprise par glisser-déposer hors de la notch (Finder, navigateur, mail), sélection multiple au clic avec Cmd ou Maj
+- **Ajouté**: Copie dans ~/Library/Application Support/Notchy/Depot/<uuid>/ : l'élément survit à la suppression de l'original (texte en .txt, image sans fichier en .png)
+- **Ajouté**: Historique persisté (JSON) avec miniature, nom, taille et heure, menu clic droit (Ouvrir, Révéler dans le Finder, Copier le chemin, Retirer) et bouton Tout vider
+- **Ajouté**: Purge automatique au lancement et une fois par jour, conservation réglable (3 jours, 7 jours, 30 jours, jamais), avertissement au-delà de 2 Go
+- **Ajouté**: Module activable dans Réglages > Modules et page Dépôt dédiée
+- **Ajouté**: Package local NotchyDepot (DepotCore) pour la logique pure, 15 tests
+- **Ajouté**: Détecteur de glisser global (adapté de Boring Notch) qui ouvre la notch quand un contenu approche de l'encoche
+
 ## [0.6.5] - 2026-11-01 05:50
 
 ### Phase 11 : Clic sur une session
