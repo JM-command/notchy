@@ -21,6 +21,8 @@ final class SessionsController: ObservableObject {
     @Published private(set) var pending: [PendingPermission] = []
     @Published private(set) var questions: [PendingQuestion] = []
     @Published private(set) var flashSessionId: String?
+    /// Agent de la session qui vient de finir, pour l'icône de la barre fermée.
+    @Published private(set) var flashProvider: AgentProvider?
     @Published private(set) var serverError: String?
 
     /// Appelé quand une permission arrive : l'AppDelegate ouvre la notch.
@@ -70,6 +72,9 @@ final class SessionsController: ObservableObject {
         store.cancelQuestion(questionId: question.id)
     }
 
+    /// Une permission ou une question attend l'utilisateur : la notch ne se ferme pas à la sortie du pointeur.
+    var hasPendingInteraction: Bool { !pending.isEmpty || !questions.isEmpty }
+
     func session(id: String) -> Session? { sessions.first { $0.id == id } }
 
     private func handle(_ event: StoreEvent) {
@@ -80,19 +85,19 @@ final class SessionsController: ObservableObject {
         case .permissionRequested, .questionRequested, .inputNeeded:
             onPermissionRequested?()
         case .sessionFinished(let session):
-            flash(session.id)
+            flash(session.id, provider: session.provider)
         default:
             break
         }
     }
 
-    private func flash(_ id: String) {
+    private func flash(_ id: String, provider: AgentProvider) {
         flashTask?.cancel()
-        withAnimation(.smooth) { flashSessionId = id }
+        withAnimation(.smooth) { flashSessionId = id; flashProvider = provider }
         flashTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.flashDuration))
             guard !Task.isCancelled else { return }
-            withAnimation(.smooth) { self?.flashSessionId = nil }
+            withAnimation(.smooth) { self?.flashSessionId = nil; self?.flashProvider = nil }
         }
     }
 }

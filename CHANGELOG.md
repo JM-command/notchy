@@ -94,6 +94,7 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Corrigé**: Hauteur de la notch ouverte comptant aussi les cartes de question (plafond 340 pt, défilement au-delà)
 - **Modifié**: Zone du chat de la barre fermée portée à 16 pt
 - **Corrigé**: Barre fermée : les côtés démarrent hors de l'encoche matérielle (chat et anneau n'y passent plus dessous)
+- **Modifié**: Fin de session : mini icône de l'agent (Claude ou Codex) avec pastille verte à la place du point vert, pendant 2,5 s
 
 ## [0.3.1] - 2026-11-01 03:45
 

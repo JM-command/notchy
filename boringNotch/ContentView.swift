@@ -9,6 +9,7 @@
 import Combine
 import Defaults
 import NotchyCat
+import NotchyShared
 import SwiftUI
 
 @MainActor
@@ -168,31 +169,32 @@ struct ContentView: View {
                         Group {
                             if chatEnabled {
                                 CatView(animator: CatController.shared.animator, height: 16)
-                                    .padding(.leading, 8)
+                                    .padding(.leading, 20)
                                     .overlay(alignment: .leading) {
-                                        if sessionsEnabled && sessions.flashSessionId != nil {
-                                            Circle().fill(.green).frame(width: 6, height: 6)
+                                        if sessionsEnabled, let provider = sessions.flashProvider {
+                                            FinishedAgentBadge(provider: provider)
+                                                .padding(.leading, 2)
                                                 .transition(.scale.combined(with: .opacity))
                                         }
                                     }
-                            } else if sessionsEnabled && sessions.flashSessionId != nil {
-                                Circle().fill(.green).frame(width: 6, height: 6)
+                            } else if sessionsEnabled, let provider = sessions.flashProvider {
+                                FinishedAgentBadge(provider: provider)
                             } else {
                                 Color.clear
                             }
                         }
-                        .frame(width: 38, height: vm.effectiveClosedNotchHeight, alignment: .center)
+                        .frame(width: 46, height: vm.effectiveClosedNotchHeight, alignment: .center)
                         Rectangle().fill(.clear).frame(width: closedCenterWidth, height: vm.effectiveClosedNotchHeight)
                         Group {
                             if recording.isOn {
                                 RecordingDot()
                             } else if usageEnabled {
-                                ClosedQuotaRing().frame(width: 14, height: 14)
+                                ClosedQuotaRing().frame(width: 20, height: 20)
                             } else {
                                 Color.clear
                             }
                         }
-                        .frame(width: 38, height: vm.effectiveClosedNotchHeight, alignment: .center)
+                        .frame(width: 46, height: vm.effectiveClosedNotchHeight, alignment: .center)
                     }
                 }
             }
@@ -276,7 +278,8 @@ struct ContentView: View {
                         self.isHovering = false
                     }
 
-                    if self.vm.notchState == .open {
+                    // Permission ou question en attente : fermeture manuelle seulement.
+                    if self.vm.notchState == .open, !SessionsController.shared.hasPendingInteraction {
                         self.vm.close()
                     }
                 }
@@ -350,5 +353,23 @@ struct RecordingDot: View {
         Circle().fill(Color.red).frame(width: 7, height: 7)
             .shadow(color: .red.opacity(0.7), radius: 3)
             .help("Mode enregistrement actif")
+    }
+}
+
+/// Mini icône de l'agent qui vient de finir, avec une pastille verte de fin.
+private struct FinishedAgentBadge: View {
+    let provider: AgentProvider
+
+    var body: some View {
+        Image("brand-\(provider.rawValue)")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: 14, height: 14)
+            .overlay(alignment: .bottomTrailing) {
+                Circle().fill(.green).frame(width: 6, height: 6)
+                    .overlay(Circle().stroke(.black, lineWidth: 1))
+                    .offset(x: 2, y: 2)
+            }
     }
 }
