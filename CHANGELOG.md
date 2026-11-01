@@ -2,6 +2,12 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.6] - 2026-11-01 17:20
+
+### Phase 24 : Chat cliquable
+
+- **Corrigé**: Le chat du header de la notch ouverte ouvre maintenant l'onglet Chat au clic (c'était une simple image)
+
 ## [0.11.5] - 2026-11-01 16:43
 
 ### Phase 23 : Tab, Dépôt, enregistreur et onglet Chat
