@@ -13,6 +13,17 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Ajouté**: Logique pure GifPlan (délai arrondi au centième, instants des images, dimensions paires sans agrandissement, plafond de 900 images), 6 tests de plus
 - **Modifié**: Décodage des réglages tolérant, les réglages enregistrés avant le GIF restent valides
 
+## [0.10.0] - 2026-11-01 05:20
+
+### Phase 17 : Capture défilante et masquage des données sensibles
+
+- **Ajouté**: Capture défilante (Ctrl+Option+6, réglable) : zone, défilement libre, Entrée termine, Échap annule, bouton Terminer et Annuler, résultat dans l'onglet Capture
+- **Ajouté**: Assemblage des bandes adapté de macshot (GPLv3) : décalage détecté, contenu fixe (barre latérale, bannière) gardé une seule fois, retour en arrière sans doublon
+- **Ajouté**: Conversion automatique des images en gamut étendu ou 16 bits avant l'assemblage, arrêt automatique à 30 000 px de haut
+- **Ajouté**: Détection d'e-mails, téléphones, IBAN (somme de contrôle) et clés ressemblant à des tokens, avec leurs positions via Vision
+- **Ajouté**: Bouton Masquer : noircit les zones sensibles, remplace l'image, le presse-papiers et le texte lu (aplat opaque, pas de flou)
+- **Ajouté**: 20 tests de plus sur images synthétiques (décalage, hauteur finale, pixels identiques à la page d'origine) et sur les détecteurs
+
 ## [0.9.1] - 2026-11-01 05:10
 
 ### Phase 16 : Usage, cartes de quota comme Agent Burn

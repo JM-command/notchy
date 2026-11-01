@@ -62,6 +62,7 @@ struct CaptureView: View {
                     item.savedURL == nil ? module.save(item) : module.revealSaved(item)
                 }
                 action("Dépôt", "tray.and.arrow.down") { module.sendToDepot(item) }
+                maskAction(item)
                 if item.ocrText == nil {
                     action(item.ocrRunning ? "Lecture..." : "Texte", "text.viewfinder") {
                         Task { await module.recognize(item.id, copy: true) }
@@ -76,6 +77,14 @@ struct CaptureView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func maskAction(_ item: CaptureItem) -> some View {
+        let title = item.maskRunning ? "Analyse..." : (item.maskedCount ?? 0) > 0 ? "Masqué" : "Masquer"
+        action(title, "eye.slash") { Task { await module.maskSensitive(item.id) } }
+            .disabled(item.maskRunning)
+            .help("Noircit e-mails, téléphones, IBAN et clés avant de copier ou enregistrer")
     }
 
     @ViewBuilder

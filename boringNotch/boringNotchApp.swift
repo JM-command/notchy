@@ -138,9 +138,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Capture de test : fabrique une image avec du texte, passe par le vrai pipeline (fichier, OCR, notch).
         center.addObserver(forName: .init("ch.irixia.notchy.debug.captureDemo"), object: nil, queue: .main) { note in
             let mode = note.userInfo?["mode"] as? String ?? "image"
+            let mask = note.userInfo?["mask"] as? String == "1"
             let text = note.userInfo?["text"] as? String ?? "Bonjour Notchy\nCapture et OCR 2026"
             Task { @MainActor in
-                if let image = CaptureModule.demoImage(text: text) {
+                if let image = mode == "scroll" ? CaptureModule.demoScrollImage() : CaptureModule.demoImage(text: text, fontSize: CGFloat(Double(note.userInfo?["size"] as? String ?? "") ?? 56)) {
+                    if mask, let id = CaptureModule.shared.items.first?.id { await CaptureModule.shared.maskSensitive(id) }
                     await CaptureModule.shared.ingest(image, mode: mode == "text" ? .text : .image)
                 }
             }

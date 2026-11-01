@@ -25,7 +25,8 @@ struct CapturePage: View {
             Section("Raccourcis") {
                 KeyboardShortcuts.Recorder("Capturer une zone", name: .captureArea)
                 KeyboardShortcuts.Recorder("Capturer et lire le texte", name: .captureText)
-                HelpText("La capture de zone copie l'image. La lecture du texte (OCR) copie le texte reconnu. Échap annule la sélection.")
+                KeyboardShortcuts.Recorder("Capture défilante", name: .captureScroll)
+                HelpText("La capture de zone copie l'image. La lecture du texte (OCR) copie le texte reconnu. Échap annule la sélection. Capture défilante : choisis la zone, fais défiler, Entrée termine, Échap annule.")
             }
             Section("Enregistrement") {
                 Picker("Format", selection: $module.settings.format) {
