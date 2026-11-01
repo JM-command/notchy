@@ -2,6 +2,20 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.4.0] - 2026-11-01 03:40
+
+### Phase 7 : Sessions Codex et questions interactives
+
+- **Ajouté**: Champ provider (Claude/Codex) sur sessions, permissions et enveloppes, badge dans la liste unifiée
+- **Ajouté**: Option `--source codex` du bridge, événements Codex Interrupt/PostCompact/SubagentStart
+- **Ajouté**: Carte de question AskUserQuestion (options cliquables, multiSelect) renvoyée en `updatedInput.answers` via PreToolUse
+- **Ajouté**: Hook PreToolUse bloquant ciblé `AskUserQuestion` (timeout 130 s) à côté du hook non bloquant
+- **Ajouté**: Installateur Codex sur `~/.codex/hooks.json` (dry-run, sauvegarde, fusion, désinstallation) et option `--target` de `notchy-install`
+- **Ajouté**: Réglages Hooks : bloc Codex à côté de Claude Code, `NOTCHY_CODEX_HOOKS_PATH` pour les tests
+- **Modifié**: Permissions Codex : sortie sans `interrupt` (fait échouer la décision selon la doc Codex)
+- **Modifié**: Codex n'a aucun mécanisme de réponse aux questions : la notch s'ouvre et la réponse se donne dans le terminal
+- **Corrigé**: Un PreToolUse non bloquant n'écrase plus l'attente d'une permission ou d'une question
+
 ## [0.3.1] - 2026-11-01 03:40
 
 ### Phase 7 : Corrections de layout

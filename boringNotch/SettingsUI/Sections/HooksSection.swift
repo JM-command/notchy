@@ -8,12 +8,32 @@
 import NotchyHooks
 import SwiftUI
 
-/// Hooks Claude Code : prévisualisation (dry-run) puis confirmation explicite avant toute écriture.
+/// Hooks Claude Code et Codex : prévisualisation (dry-run) puis confirmation explicite avant toute écriture.
 struct HooksSection: View {
     @ObservedObject var controller: HooksInstallController
+    @StateObject private var codex = HooksInstallController(target: .codex)
 
     var body: some View {
-        Section("Hooks Claude Code") {
+        HooksTargetSection(controller: controller)
+        HooksTargetSection(controller: codex)
+    }
+}
+
+private struct HooksTargetSection: View {
+    @ObservedObject var controller: HooksInstallController
+
+    private var note: String {
+        switch controller.target {
+        case .claude:
+            return "Permissions et questions (AskUserQuestion) apparaissent dans la notch avec des boutons de réponse."
+        case .codex:
+            return "Permissions oui/non avec boutons. Codex n'expose aucun moyen de répondre à une question depuis un hook : la notch s'ouvre, la réponse se donne dans le terminal."
+        }
+    }
+
+    var body: some View {
+        Section("Hooks \(controller.target.displayName)") {
+            Text(note).font(.caption).foregroundStyle(.secondary)
             Text("Fichier : \(controller.settingsPath)")
                 .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             if let preview = controller.preview {
@@ -35,7 +55,7 @@ struct HooksSection: View {
                 }
             } else {
                 HStack {
-                    Button("Installer les hooks…") { controller.prepare(.install) }
+                    Button("Installer les hooks \(controller.target.displayName)…") { controller.prepare(.install) }
                     Button("Désinstaller…") { controller.prepare(.uninstall) }
                 }
             }

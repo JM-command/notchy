@@ -2,9 +2,9 @@
 //  HooksInstallController.swift
 //  Notchy
 //
-//  Installation / désinstallation des hooks Claude Code. Toujours en deux temps : dry-run affiché,
+//  Installation / désinstallation des hooks Claude Code ou Codex. Toujours en deux temps : dry-run affiché,
 //  puis confirmation explicite. Rien n'est écrit sans le second clic.
-//  `NOTCHY_SETTINGS_PATH` redirige vers un autre fichier (tests).
+//  `NOTCHY_SETTINGS_PATH` (Claude) et `NOTCHY_CODEX_HOOKS_PATH` (Codex) redirigent vers un autre fichier (tests).
 //
 
 import Foundation
@@ -25,11 +25,16 @@ final class HooksInstallController: ObservableObject {
     @Published private(set) var lastResult: String?
     @Published private(set) var errorMessage: String?
 
+    let target: HookTarget
+
+    init(target: HookTarget = .claude) { self.target = target }
+
     private var installer: HookInstaller {
-        if let path = ProcessInfo.processInfo.environment["NOTCHY_SETTINGS_PATH"], !path.isEmpty {
-            return HookInstaller(settingsPath: path)
+        let envKey = target == .claude ? "NOTCHY_SETTINGS_PATH" : "NOTCHY_CODEX_HOOKS_PATH"
+        if let path = ProcessInfo.processInfo.environment[envKey], !path.isEmpty {
+            return HookInstaller(settingsPath: path, target: target)
         }
-        return HookInstaller()
+        return HookInstaller(target: target)
     }
 
     static var bridgePath: String {

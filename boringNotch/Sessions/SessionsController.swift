@@ -19,6 +19,7 @@ final class SessionsController: ObservableObject {
 
     @Published private(set) var sessions: [Session] = []
     @Published private(set) var pending: [PendingPermission] = []
+    @Published private(set) var questions: [PendingQuestion] = []
     @Published private(set) var flashSessionId: String?
     @Published private(set) var serverError: String?
 
@@ -59,13 +60,24 @@ final class SessionsController: ObservableObject {
         store.resolve(requestId: request.id, decision: decision)
     }
 
+    /// `answers` : texte de la question -> libellé(s) choisi(s), séparés par une virgule si multiSelect.
+    func answer(_ question: PendingQuestion, answers: [String: String]) {
+        store.answer(questionId: question.id, answers: answers)
+    }
+
+    /// Renvoie la question au terminal (Claude Code la posera lui-même).
+    func dismiss(_ question: PendingQuestion) {
+        store.cancelQuestion(questionId: question.id)
+    }
+
     func session(id: String) -> Session? { sessions.first { $0.id == id } }
 
     private func handle(_ event: StoreEvent) {
         sessions = store.sessions()
         pending = store.pendingPermissions()
+        questions = store.pendingQuestions()
         switch event {
-        case .permissionRequested:
+        case .permissionRequested, .questionRequested, .inputNeeded:
             onPermissionRequested?()
         case .sessionFinished(let session):
             flash(session.id)
