@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.9] - 2026-11-01 19:10
+
+### Phase 27 : Header cohérent
+
+- **Corrigé**: Chat uniquement à droite du header (plus d'onglet Chat en double à gauche), ordre Capture, Chat, point d'enregistrement, réglages
+- **Ajouté**: Variable Debug `NOTCHY_SETTINGS_HEIGHT` pour les captures
+
 ## [0.11.8] - 2026-11-01 18:30
 
 ### Phase 26 : Capture dans le header et README
