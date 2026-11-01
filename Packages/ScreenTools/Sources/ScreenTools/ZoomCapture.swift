@@ -46,7 +46,7 @@ final class ZoomCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.queueDepth = 3
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
-        config.showsCursor = true
+        config.showsCursor = false  // le vrai curseur reste affiché, sinon il apparaît en double dans la loupe
         config.capturesAudio = false
 
         let s = SCStream(filter: filter, configuration: config, delegate: self)

@@ -34,6 +34,12 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Modifié**: Échec de rafraîchissement : dernière lecture réussie gardée avec point orange et son âge ; « ? » seulement sans aucune lecture
 - **Modifié**: Hauteur de la notch ouverte calculée pour l'onglet Usage selon le nombre de fenêtres
 
+## [0.4.3] - 2026-11-01 06:00
+
+### Phase 10 : Loupe sans double curseur
+
+- **Corrigé**: Curseur affiché en double dans la loupe (celui de l'image capturée et le curseur système), la capture n'inclut plus le curseur
+
 ## [0.4.2] - 2026-11-01 05:10
 
 ### Phase 9 : Barre d'outils fidèle à Presentify
