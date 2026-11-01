@@ -42,7 +42,6 @@ hdiutil detach "/Volumes/$VOL" -quiet 2>/dev/null || true
 hdiutil create -size 200m -fs HFS+ -volname "$VOL" -ov "$RW" -quiet
 hdiutil attach "$RW" -mountpoint "/Volumes/$VOL" -nobrowse -quiet
 cp -R "$APP" "/Volumes/$VOL/"
-ln -s /Applications "/Volumes/$VOL/Applications"
 mkdir "/Volumes/$VOL/.background"
 cp "$WORK/bg/background.png" "/Volumes/$VOL/.background/background.png"
 cp "$WORK/VolumeIcon.icns" "/Volumes/$VOL/.VolumeIcon.icns"
@@ -54,6 +53,7 @@ osascript <<OSA
 tell application "Finder"
   tell disk "$VOL"
     open
+    make new alias file at it to (POSIX file "/Applications" as alias) with properties {name:"Applications"}
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
