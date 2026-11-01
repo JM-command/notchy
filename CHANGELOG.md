@@ -2,6 +2,20 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.5] - 2026-11-01 16:43
+
+### Phase 23 : Tab, Dépôt, enregistreur et onglet Chat
+
+- **Corrigé**: Tab masque et réaffiche la barre d'outils dans tous les modes d'écran (projecteur, loupe, curseur, dessin), sans voler Tab à la saisie de texte
+- **Ajouté**: Dépôt : croix sur chaque élément pour le retirer seul, avec annulation possible pendant 5 s
+- **Ajouté**: Choix de la caméra de la bulle (intégrée, externe, Continuity Camera ou aucune), mémorisé, avec repli sur la caméra par défaut
+- **Ajouté**: Choix de la source du son : micro précis, son de l'ordinateur (Notchy exclu), les deux mixés en une piste AAC, ou aucun
+- **Modifié**: Ancien réglage « Enregistrer le micro » migré vers la source Micro
+- **Ajouté**: Onglet Chat dans la notch ouverte : chat animé, CPU global et par cœur, mémoire et pression, processus les plus gourmands (relevés seulement tant que l'onglet est visible)
+- **Modifié**: Notch ouverte : le chat s'affiche à droite de l'en-tête, barre fermée inchangée
+- **Modifié**: Le module Chat des Réglages couvre le chat de la barre et l'onglet moniteur système
+- **Modifié**: Version 0.11.5 (build 1105)
+
 ## [0.11.4] - 2026-11-01 05:51
 
 ### Phase 21 : Permission Enregistrement de l'écran
