@@ -185,3 +185,44 @@ final class CatAnimatorTests: XCTestCase {
         XCTAssertFalse(a.isActive)
     }
 }
+
+final class SystemMonitorTests: XCTestCase {
+    func testPressureLevels() {
+        XCTAssertEqual(MemoryPressure(level: 1), .normal)
+        XCTAssertEqual(MemoryPressure(level: 2), .warning)
+        XCTAssertEqual(MemoryPressure(level: 4), .critical)
+        XCTAssertEqual(MemoryPressure(level: 0), .normal)
+    }
+
+    func testTopSortsByCPUThenMemory() {
+        let s = [ProcessStat(pid: 1, name: "a", cpu: 5, memoryBytes: 10),
+                 ProcessStat(pid: 2, name: "b", cpu: 50, memoryBytes: 1),
+                 ProcessStat(pid: 3, name: "c", cpu: 5, memoryBytes: 99)]
+        XCTAssertEqual(SystemMonitor.top(s, limit: 2).map(\.pid), [2, 3])
+    }
+
+    func testLiveSampleIsCoherent() {
+        let m = SystemMonitor()
+        XCTAssertNil(m.sample())
+        var spin = 0.0
+        let end = Date().addingTimeInterval(0.3)
+        while Date() < end { spin += sin(spin) + 1 }
+        guard let s = m.sample() else { return XCTFail("pas de relevé") }
+        XCTAssertGreaterThan(s.coreLoads.count, 0)
+        XCTAssertTrue((0...1).contains(s.totalLoad))
+        XCTAssertTrue(s.coreLoads.allSatisfy { (0...1).contains($0) })
+        XCTAssertGreaterThan(s.memoryTotal, 0)
+        XCTAssertLessThanOrEqual(s.memoryUsed, s.memoryTotal)
+        XCTAssertFalse(s.processes.isEmpty)
+        XCTAssertEqual(s.processes, s.processes.sorted { $0.cpu > $1.cpu })
+        XCTAssertTrue(s.processes.allSatisfy { !$0.name.isEmpty })
+    }
+
+    @MainActor func testModelReadsNothingUntilStarted() {
+        let model = SystemMonitorModel()
+        XCTAssertFalse(model.isRunning)
+        XCTAssertNil(model.snapshot)
+        model.start(); XCTAssertTrue(model.isRunning)
+        model.stop(); XCTAssertFalse(model.isRunning)
+    }
+}

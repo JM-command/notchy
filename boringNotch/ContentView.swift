@@ -122,14 +122,13 @@ struct ContentView: View {
                                 handleUpGesture(translation: translation, phase: phase)
                             }
                     }
-                    .onAppear { CatController.shared.setClosed(vm.notchState == .closed, notch: vm) }
-                    .onDisappear { CatController.shared.setClosed(false, notch: vm) }
+                    .onAppear { CatController.shared.setShown(true, notch: vm) }
+                    .onDisappear { CatController.shared.setShown(false, notch: vm) }
                     .onChange(of: sessions.pending.count) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: sessions.questions.count) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: sessions.sessions.count) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: coordinator.currentView) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: vm.notchState) { _, newState in
-                        CatController.shared.setClosed(newState == .closed, notch: vm)
                         if newState == .closed && isHovering {
                             withAnimation {
                                 isHovering = false
@@ -222,6 +221,8 @@ struct ContentView: View {
                             RecorderView()
                         case .capture:
                             CaptureView()
+                        case .chat:
+                            ChatView()
                         }
                     }
                 }

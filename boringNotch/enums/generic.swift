@@ -19,6 +19,7 @@ public enum NotchViews {
     case depot
     case recorder
     case capture
+    case chat
 }
 
 enum WindowHeightMode: String, Defaults.Serializable {

@@ -66,7 +66,7 @@ struct ModulesPage: View {
                                 title: "Capture d'écran", detail: "Capture de zone et lecture du texte (OCR).",
                                 key: .moduleCapture)
                 ModuleToggleRow(symbol: SettingsTab.chat.symbol, tint: SettingsTab.chat.tint,
-                                title: "Chat dans la notch", detail: "Animation selon le processeur.",
+                                title: "Chat et moniteur système", detail: "Chat animé selon le processeur, onglet Chat avec cœurs, mémoire et processus.",
                                 key: .moduleChat)
                 ModuleToggleRow(symbol: SettingsTab.screenTools.symbol, tint: SettingsTab.screenTools.tint,
                                 title: "Outils d'écran", detail: "Spotlight, zoom, dessin.",

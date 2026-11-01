@@ -114,6 +114,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 for target in (Defaults[.showOnAllDisplays] ? Array(self.viewModels.values) : [self.vm]) { target.close() }
             }
         }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.chatTab"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.coordinator.currentView = .chat
+                for target in (Defaults[.showOnAllDisplays] ? Array(self?.viewModels.values ?? [:].values) : [self?.vm].compactMap { $0 }) { target.refreshOpenHeight() }
+            }
+        }
         center.addObserver(forName: .init("ch.irixia.notchy.debug.depotTab"), object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 self?.coordinator.currentView = .depot

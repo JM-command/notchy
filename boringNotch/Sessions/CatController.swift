@@ -13,17 +13,17 @@ final class CatController {
     static let shared = CatController()
 
     let animator = CatAnimator()
-    private var closedNotches: Set<ObjectIdentifier> = []
+    private var shownNotches: Set<ObjectIdentifier> = []
 
     private init() {}
 
     func start() { animator.start() }
     func stop() { animator.stop() }
 
-    /// Une notch passe fermée (le chat est visible) ou ouverte / retirée (il ne l'est plus).
-    func setClosed(_ closed: Bool, notch: AnyObject) {
+    /// Une notch affiche le chat (barre fermée à gauche, en-tête ouvert à droite) ou a été retirée.
+    func setShown(_ shown: Bool, notch: AnyObject) {
         let id = ObjectIdentifier(notch)
-        if closed { closedNotches.insert(id) } else { closedNotches.remove(id) }
-        animator.setVisible(!closedNotches.isEmpty)
+        if shown { shownNotches.insert(id) } else { shownNotches.remove(id) }
+        animator.setVisible(!shownNotches.isEmpty)
     }
 }

@@ -20,7 +20,8 @@ let allTabs = [
     TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage),
     TabModel(label: "Dépôt", icon: "tray.full.fill", view: .depot),
     TabModel(label: "Enregistreur", icon: "record.circle.fill", view: .recorder),
-    TabModel(label: "Capture", icon: "viewfinder", view: .capture)
+    TabModel(label: "Capture", icon: "viewfinder", view: .capture),
+    TabModel(label: "Chat", icon: "cat.fill", view: .chat)
 ]
 
 /// Onglets des modules actifs.
@@ -32,6 +33,7 @@ let allTabs = [
         case .depot: return Defaults[.moduleDepot]
         case .recorder: return Defaults[.moduleRecorder]
         case .capture: return Defaults[.moduleCapture]
+        case .chat: return Defaults[.moduleChat]
         }
     }
 }
