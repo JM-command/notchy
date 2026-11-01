@@ -36,7 +36,15 @@ struct BoringHeader: View {
             HStack(spacing: 4) {
                 if vm.notchState == .open {
                     if chatEnabled && coordinator.currentView != .chat {
-                        CatView(animator: CatController.shared.animator, height: 18).padding(.trailing, 6)
+                        Button {
+                            withAnimation(.smooth) { coordinator.currentView = .chat }
+                        } label: {
+                            CatView(animator: CatController.shared.animator, height: 18)
+                                .padding(.horizontal, 4)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .padding(.trailing, 2)
                     }
                     if recording.isOn { RecordingDot().padding(.trailing, 6) }
                     Button(action: {
