@@ -83,10 +83,27 @@ class BoringNotchSkyLightWindow: NSPanel {
                 self?.updateSharingType()
             }
             .store(in: &observers)
+        // Mode enregistrement : la notch sort de la capture d'écran.
+        RecordingMode.shared.$isOn
+            .dropFirst()
+            .sink { [weak self] on in self?.updateRecordingVisibility(recording: on) }
+            .store(in: &observers)
     }
     
-    private func updateSharingType() {
-        if Defaults[.hideFromScreenRecording] {
+    /// `sharingType = .none` est ignoré par la capture d'écran macOS (vérifié avec `screencapture` sur macOS 26) :
+    /// pendant l'enregistrement on retire donc réellement la fenêtre de l'écran.
+    func updateRecordingVisibility(recording: Bool) {
+        updateSharingType(recording: recording)
+        if recording {
+            orderOut(nil)
+        } else {
+            orderFrontRegardless()
+        }
+    }
+
+    private func updateSharingType(recording: Bool? = nil) {
+        let recording = recording ?? MainActor.assumeIsolated { RecordingMode.shared.isOn }
+        if Defaults[.hideFromScreenRecording] || recording {
             sharingType = .none
         } else {
             sharingType = .readWrite

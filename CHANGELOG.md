@@ -2,6 +2,20 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.3.0] - 2026-11-01 03:18
+
+### Phase 6 : Outils d'écran, mode enregistrement et réglages
+
+- **Ajouté**: Package local `Packages/ScreenTools` (spotlight, zoom, dessin, contrôleur), démarré au lancement avec raccourcis globaux
+- **Ajouté**: Réglages des outils d'écran sauvegardés en JSON dans Defaults (rayon, opacité, zoom, couleur, épaisseur)
+- **Ajouté**: Mode enregistrement (Ctrl+Option+R, configurable) : la notch est retirée de l'écran, le chat est en pause, les overlays restent visibles
+- **Ajouté**: Indicateur du mode enregistrement : icône de barre de menu rouge (forcée visible pendant le mode) et point rouge dans la notch
+- **Ajouté**: Réglages : activation de chaque module (Sessions, Usage, Chat, Outils d'écran) et raccourcis configurables
+- **Modifié**: `sharingType = .none` est ignoré par `screencapture` et ScreenCaptureKit sur macOS 26 : repli par `orderOut` de la fenêtre de notch
+- **Modifié**: Pendant l'enregistrement, les demandes de permission restent en attente au lieu d'ouvrir la notch
+- **Modifié**: Raccourcis ScreenTools : ne consomment plus les raccourcis Carbon d'autres bibliothèques
+- **Corrigé**: Hauteur de la notch ouverte adaptée au nombre de permissions et de sessions (plafond 340 pt, défilement au-delà)
+
 ## [0.2.0] - 2026-11-01 03:15
 
 ### Phase 5 : Sessions Claude Code et chat CPU

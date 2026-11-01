@@ -14,7 +14,21 @@ let batterySneakSize: CGSize = .init(width: 160, height: 1)
 
 let shadowPadding: CGFloat = 20
 let openNotchSize: CGSize = .init(width: 640, height: 190)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
+/// Hauteur maximale de la notch ouverte ; au-delà, l'onglet défile.
+let maxOpenNotchHeight: CGFloat = 340
+let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchHeight + shadowPadding)
+
+/// Hauteur de la notch ouverte : s'adapte au nombre de cartes de l'onglet Sessions (permissions + sessions).
+@MainActor func desiredOpenNotchHeight(for view: NotchViews) -> CGFloat {
+    guard view == .sessions else { return openNotchSize.height }
+    let controller = SessionsController.shared
+    let cards = controller.pending.count + controller.sessions.count
+    guard cards > 0 else { return openNotchSize.height }
+    let rows = CGFloat(controller.pending.count) * 108 + CGFloat(controller.sessions.count) * 58
+    let chrome: CGFloat = 70 // en-tête + marges
+    let content = chrome + rows + CGFloat(cards - 1) * 8
+    return min(max(openNotchSize.height, content), maxOpenNotchHeight)
+}
 let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
 
 enum MusicPlayerImageSizes {

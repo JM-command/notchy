@@ -11,6 +11,7 @@ import SwiftUI
 struct BoringHeader: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @ObservedObject var recording = RecordingMode.shared
     var body: some View {
         HStack(spacing: 0) {
             HStack {
@@ -32,6 +33,7 @@ struct BoringHeader: View {
 
             HStack(spacing: 4) {
                 if vm.notchState == .open {
+                    if recording.isOn { RecordingDot().padding(.trailing, 6) }
                     Button(action: {
                         DispatchQueue.main.async {
                             SettingsWindowController.shared.showWindow()

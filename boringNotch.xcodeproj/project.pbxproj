@@ -45,6 +45,7 @@
 		4E5B004253657373696F6E43 /* SessionCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B005053657373696F6E43 /* SessionCore */; };
 		4E5B00424E6F746368795368 /* NotchyShared in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B00504E6F746368795368 /* NotchyShared */; };
 		4E5B00424E6F74636879486F /* NotchyHooks in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B00504E6F74636879486F /* NotchyHooks */; };
+		4E5B00425363726E5400A001 /* ScreenTools in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B00505363726E5400A001 /* ScreenTools */; };
 		4E5B00424E6F746368794361 /* NotchyCat in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5B00504E6F746368794361 /* NotchyCat */; };
 /* End PBXBuildFile section */
 
@@ -100,6 +101,7 @@
 		112FB72F2CCF12CC0015238C /* private */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = private; sourceTree = "<group>"; };
 		4E5A00012F00000100AABB01 /* Usage */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Usage; sourceTree = "<group>"; };
 		4E5A00022F00000100AABB02 /* Sessions */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Sessions; sourceTree = "<group>"; };
+		4E5A00032F00000100AABB03 /* Modules */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Modules; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,6 +117,7 @@
 				4E5B00424E6F746368795368 /* NotchyShared in Frameworks */,
 				4E5B00424E6F74636879486F /* NotchyHooks in Frameworks */,
 				4E5B00424E6F746368794361 /* NotchyCat in Frameworks */,
+				4E5B00425363726E5400A001 /* ScreenTools in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -276,6 +279,7 @@
 				112FB72F2CCF12CC0015238C /* private */,
 				4E5A00012F00000100AABB01 /* Usage */,
 				4E5A00022F00000100AABB02 /* Sessions */,
+				4E5A00032F00000100AABB03 /* Modules */,
 				11CC44A12CEE614100C7244B /* BoringViewCoordinator.swift */,
 			);
 			path = boringNotch;
@@ -434,6 +438,7 @@
 				112FB72F2CCF12CC0015238C /* private */,
 				4E5A00012F00000100AABB01 /* Usage */,
 				4E5A00022F00000100AABB02 /* Sessions */,
+				4E5A00032F00000100AABB03 /* Modules */,
 			);
 			name = boringNotch;
 			packageProductDependencies = (
@@ -445,6 +450,7 @@
 				4E5B00504E6F746368795368 /* NotchyShared */,
 				4E5B00504E6F74636879486F /* NotchyHooks */,
 				4E5B00504E6F746368794361 /* NotchyCat */,
+				4E5B00505363726E5400A001 /* ScreenTools */,
 			);
 			productName = dynamicNotch;
 			productReference = 14CEF4122C5CAED300855D72 /* Boring Notch.app */;
@@ -482,6 +488,7 @@
 				1194E8832EA57D23009C82D6 /* XCRemoteSwiftPackageReference "SkyLightWindow" */,
 				4E5B00524E6F746368794272 /* XCLocalSwiftPackageReference "Packages/NotchyBridge" */,
 				4E5B00524E6F746368794361 /* XCLocalSwiftPackageReference "Packages/NotchyCat" */,
+				4E5B00525363726E5400A001 /* XCLocalSwiftPackageReference "Packages/ScreenTools" */,
 			);
 			productRefGroup = 14CEF4132C5CAED300855D72 /* Products */;
 			projectDirPath = "";
@@ -826,6 +833,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/NotchyCat;
 		};
+		4E5B00525363726E5400A001 /* XCLocalSwiftPackageReference "Packages/ScreenTools" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ScreenTools;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -903,6 +914,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4E5B00524E6F746368794361 /* XCLocalSwiftPackageReference "Packages/NotchyCat" */;
 			productName = NotchyCat;
+		};
+		4E5B00505363726E5400A001 /* ScreenTools */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4E5B00525363726E5400A001 /* XCLocalSwiftPackageReference "Packages/ScreenTools" */;
+			productName = ScreenTools;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

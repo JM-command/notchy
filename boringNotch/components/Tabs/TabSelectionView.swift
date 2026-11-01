@@ -5,6 +5,7 @@
 //  Created by Hugo Persson on 2024-08-25.
 //
 
+import Defaults
 import SwiftUI
 
 struct TabModel: Identifiable {
@@ -14,17 +15,29 @@ struct TabModel: Identifiable {
     let view: NotchViews
 }
 
-let tabs = [
+let allTabs = [
     TabModel(label: "Sessions", icon: "terminal.fill", view: .sessions),
     TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage)
 ]
 
+/// Onglets des modules actifs.
+@MainActor func enabledTabs() -> [TabModel] {
+    allTabs.filter { tab in
+        switch tab.view {
+        case .sessions: return Defaults[.moduleSessions]
+        case .usage: return Defaults[.moduleUsage]
+        }
+    }
+}
+
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @Namespace var animation
+    @Default(.moduleSessions) private var sessionsEnabled
+    @Default(.moduleUsage) private var usageEnabled
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(tabs) { tab in
+            ForEach(enabledTabs()) { tab in
                     TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view

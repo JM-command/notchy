@@ -33,6 +33,14 @@ extension Defaults.Keys {
     static let showOnLockScreen = Key<Bool>("showOnLockScreen", default: false)
     static let hideFromScreenRecording = Key<Bool>("hideFromScreenRecording", default: false)
 
+    // MARK: Modules
+    static let moduleSessions = Key<Bool>("moduleSessions", default: true)
+    static let moduleUsage = Key<Bool>("moduleUsage", default: true)
+    static let moduleChat = Key<Bool>("moduleChat", default: true)
+    static let moduleScreenTools = Key<Bool>("moduleScreenTools", default: true)
+    /// Réglages des outils d'écran, JSON de `ScreenToolsSettings`.
+    static let screenToolsSettingsData = Key<Data?>("screenToolsSettingsData", default: nil)
+
     // MARK: Apparence
     static let enableShadow = Key<Bool>("enableShadow", default: true)
     static let cornerRadiusScaling = Key<Bool>("cornerRadiusScaling", default: true)

@@ -63,7 +63,7 @@ class BoringViewModel: NSObject, ObservableObject {
     }
 
     func open() {
-        self.notchSize = openNotchSize
+        self.notchSize = CGSize(width: openNotchSize.width, height: desiredOpenNotchHeight(for: BoringViewCoordinator.shared.currentView))
         self.notchState = .open
     }
 
@@ -71,5 +71,14 @@ class BoringViewModel: NSObject, ObservableObject {
         self.notchSize = getClosedNotchSize(screenUUID: self.screenUUID)
         self.closedNotchSize = self.notchSize
         self.notchState = .closed
+    }
+}
+
+extension BoringViewModel {
+    /// Réajuste la hauteur quand la notch est déjà ouverte (nouvelle permission, session ajoutée ou retirée).
+    func refreshOpenHeight() {
+        guard notchState == .open else { return }
+        let height = desiredOpenNotchHeight(for: BoringViewCoordinator.shared.currentView)
+        if height != notchSize.height { notchSize.height = height }
     }
 }

@@ -17,6 +17,10 @@ struct ContentView: View {
 
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @ObservedObject var sessions = SessionsController.shared
+    @ObservedObject var recording = RecordingMode.shared
+    @Default(.moduleSessions) private var sessionsEnabled
+    @Default(.moduleUsage) private var usageEnabled
+    @Default(.moduleChat) private var chatEnabled
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
 
@@ -87,6 +91,7 @@ struct ContentView: View {
                         return view
                             .animation(vm.notchState == .open ? openAnimation : closeAnimation, value: vm.notchState)
                             .animation(.smooth, value: gestureProgress)
+                            .animation(.smooth(duration: 0.3), value: vm.notchSize.height)
                     }
                     .contentShape(Rectangle())
                     .onHover { hovering in
@@ -109,6 +114,9 @@ struct ContentView: View {
                     }
                     .onAppear { CatController.shared.setClosed(vm.notchState == .closed, notch: vm) }
                     .onDisappear { CatController.shared.setClosed(false, notch: vm) }
+                    .onChange(of: sessions.pending.count) { _, _ in vm.refreshOpenHeight() }
+                    .onChange(of: sessions.sessions.count) { _, _ in vm.refreshOpenHeight() }
+                    .onChange(of: coordinator.currentView) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: vm.notchState) { _, newState in
                         CatController.shared.setClosed(newState == .closed, notch: vm)
                         if newState == .closed && isHovering {
@@ -156,29 +164,51 @@ struct ContentView: View {
                         .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
                 } else {
                     HStack(spacing: 0) {
-                        CatView(animator: CatController.shared.animator, height: 14)
-                            .frame(width: 26)
-                            .overlay(alignment: .topTrailing) {
-                                if sessions.flashSessionId != nil {
-                                    Circle().fill(.green).frame(width: 6, height: 6)
-                                        .transition(.scale.combined(with: .opacity))
-                                }
+                        Group {
+                            if chatEnabled {
+                                CatView(animator: CatController.shared.animator, height: 14)
+                                    .overlay(alignment: .topTrailing) {
+                                        if sessionsEnabled && sessions.flashSessionId != nil {
+                                            Circle().fill(.green).frame(width: 6, height: 6)
+                                                .transition(.scale.combined(with: .opacity))
+                                        }
+                                    }
+                            } else if sessionsEnabled && sessions.flashSessionId != nil {
+                                Circle().fill(.green).frame(width: 6, height: 6)
+                            } else {
+                                Color.clear
                             }
+                        }
+                        .frame(width: 26)
                         Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
-                        ClosedQuotaRing()
-                            .frame(width: 14, height: 14)
-                            .frame(width: 26)
+                        Group {
+                            if recording.isOn {
+                                RecordingDot()
+                            } else if usageEnabled {
+                                ClosedQuotaRing().frame(width: 14, height: 14)
+                            } else {
+                                Color.clear
+                            }
+                        }
+                        .frame(width: 26)
                     }
                 }
             }
             .zIndex(2)
             if vm.notchState == .open {
                 VStack {
-                    switch coordinator.currentView {
-                    case .sessions:
-                        SessionsView()
-                    case .usage:
-                        UsageView()
+                    let tabsOn = enabledTabs().map(\.view)
+                    if tabsOn.isEmpty {
+                        Text("Aucun module actif. Réglages : Modules.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        switch tabsOn.contains(coordinator.currentView) ? coordinator.currentView : tabsOn[0] {
+                        case .sessions:
+                            SessionsView()
+                        case .usage:
+                            UsageView()
+                        }
                     }
                 }
                 .transition(
@@ -303,4 +333,13 @@ struct ContentView: View {
     return ContentView()
         .environmentObject(vm)
         .frame(width: vm.notchSize.width, height: vm.notchSize.height)
+}
+
+/// Petit point rouge : confirme que le mode enregistrement est actif (invisible dans la capture).
+struct RecordingDot: View {
+    var body: some View {
+        Circle().fill(Color.red).frame(width: 7, height: 7)
+            .shadow(color: .red.opacity(0.7), radius: 3)
+            .help("Mode enregistrement actif")
+    }
 }

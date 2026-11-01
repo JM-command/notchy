@@ -9,15 +9,25 @@ import Combine
 import Defaults
 import KeyboardShortcuts
 import SwiftUI
+import ScreenTools
 
 @main
 struct DynamicNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Default(.menubarIcon) var showMenuBarIcon
+    @ObservedObject private var recording = RecordingMode.shared
     @Environment(\.openWindow) var openWindow
 
     var body: some Scene {
-        MenuBarExtra("Notchy", systemImage: "rectangle.topthird.inset.filled", isInserted: $showMenuBarIcon) {
+        MenuBarExtra(
+            "Notchy",
+            systemImage: recording.isOn ? "record.circle.fill" : "rectangle.topthird.inset.filled",
+            isInserted: Binding(get: { showMenuBarIcon || recording.isOn }, set: { showMenuBarIcon = $0 })
+        ) {
+            Button(recording.isOn ? "Arrêter le mode enregistrement" : "Mode enregistrement") {
+                RecordingMode.shared.toggle()
+            }
+            Divider()
             Button("Réglages") {
                 DispatchQueue.main.async {
                     SettingsWindowController.shared.showWindow()
@@ -50,12 +60,63 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var screenUnlockedObserver: Any?
     private var isScreenLocked: Bool = false
     private var windowScreenDidChangeObserver: Any?
+    private var moduleObservers = Set<AnyCancellable>()
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
     }
 
+    /// Démarre ou arrête chaque module selon ses réglages.
+    @MainActor
+    private func applyModules() {
+        if Defaults[.moduleSessions] { SessionsController.shared.start() } else { SessionsController.shared.stop() }
+        if Defaults[.moduleUsage] { UsageStore.shared.start() } else { UsageStore.shared.stop() }
+        if Defaults[.moduleChat] { CatController.shared.start() } else { CatController.shared.stop() }
+        if Defaults[.moduleScreenTools] { ScreenToolsModule.shared.start() } else { ScreenToolsModule.shared.stop() }
+        let tabsOn = enabledTabs().map(\.view)
+        if let first = tabsOn.first, !tabsOn.contains(coordinator.currentView) { coordinator.currentView = first }
+    }
+
+    /// Hooks de test (build Debug uniquement) : pilotage par notifications distribuées.
+    private func installDebugHooks() {
+        #if DEBUG
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.toggleRecording"), object: nil, queue: .main) { _ in
+            Task { @MainActor in RecordingMode.shared.toggle() }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.openNotch"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                for target in (Defaults[.showOnAllDisplays] ? Array(self.viewModels.values) : [self.vm]) { target.open() }
+            }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.settings"), object: nil, queue: .main) { _ in
+            Task { @MainActor in SettingsWindowController.shared.showWindow() }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.closeNotch"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                for target in (Defaults[.showOnAllDisplays] ? Array(self.viewModels.values) : [self.vm]) { target.close() }
+            }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.describe"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                let lines = (self?.window.map { [$0] } ?? []).map { "notch window=\($0.windowNumber) sharingType=\($0.sharingType == .none ? "none" : $0.sharingType == .readOnly ? "readOnly" : "readWrite") hideDefault=\(Defaults[.hideFromScreenRecording]) visible=\($0.isVisible) frame=\(NSStringFromRect($0.frame))" }
+                try? ((lines + [ScreenToolsModule.shared.controller.describe(), "recording=\(RecordingMode.shared.isOn)"]).joined(separator: "\n")).write(toFile: "/tmp/notchy-describe.txt", atomically: true, encoding: .utf8)
+            }
+        }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.tool"), object: nil, queue: .main) { note in
+            let name = note.userInfo?["tool"] as? String ?? ""
+            Task { @MainActor in
+                if let tool = ScreenTool(rawValue: name) { ScreenToolsModule.shared.controller.activate(tool) }
+                else { ScreenToolsModule.shared.controller.deactivate() }
+            }
+        }
+        #endif
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        ScreenToolsModule.shared.stop()
         SessionsController.shared.stop()
         CatController.shared.stop()
         NotificationCenter.default.removeObserver(self)
@@ -73,6 +134,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Une permission attend une réponse : ouvre la notch sur l'onglet Sessions (écran principal en multi-écrans).
     @MainActor
     func openNotchForPermission() {
+        // Pendant l'enregistrement la notch est retirée de l'écran : la demande reste en attente.
+        guard !RecordingMode.shared.isOn else { return }
         coordinator.currentView = .sessions
         let targets: [BoringViewModel]
         if Defaults[.showOnAllDisplays] {
@@ -181,7 +244,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 .environmentObject(viewModel)
         )
 
-        window.orderFrontRegardless()
+        if !RecordingMode.shared.isOn { window.orderFrontRegardless() }
         NotchSpaceManager.shared.notchSpace.windows.insert(window)
 
         return window
@@ -203,10 +266,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UsageStore.shared.start()
-        CatController.shared.start()
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
-        SessionsController.shared.start()
+        applyModules()
+        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, options: [])
+            .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }
+            .store(in: &moduleObservers)
+
+        KeyboardShortcuts.onKeyDown(for: .toggleRecordingMode) {
+            Task { @MainActor in RecordingMode.shared.toggle() }
+        }
+        installDebugHooks()
 
         NotificationCenter.default.addObserver(
             self,
