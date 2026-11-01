@@ -66,3 +66,12 @@ final class SettingsAndHotkeysTests: XCTestCase {
         XCTAssertEqual(Shortcut(keyCode: 6, modifiers: Shortcut.cmd | Shortcut.shift).displayString, "⇧⌘Z")
     }
 }
+
+final class TabKeyPolicyTests: XCTestCase {
+    func testTabTogglesOnlyWhenAloneAndNotEditing() {
+        XCTAssertTrue(TabKeyPolicy.shouldToggleToolbar(keyCode: 48, hasModifiers: false, isEditingText: false))
+        XCTAssertFalse(TabKeyPolicy.shouldToggleToolbar(keyCode: 48, hasModifiers: false, isEditingText: true))
+        XCTAssertFalse(TabKeyPolicy.shouldToggleToolbar(keyCode: 48, hasModifiers: true, isEditingText: false))
+        XCTAssertFalse(TabKeyPolicy.shouldToggleToolbar(keyCode: 49, hasModifiers: false, isEditingText: false))
+    }
+}

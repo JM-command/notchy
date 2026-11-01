@@ -183,7 +183,6 @@ final class DrawContent: NSView, OverlayContent, NSTextFieldDelegate {
         switch event.keyCode {
         case 53: c.deactivate(); return            // Échap
         case 51, 117: c.clearDrawing(); return     // Suppr
-        case 48: c.toggleToolbar(); return         // Tab
         default: break
         }
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""

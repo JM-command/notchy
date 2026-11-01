@@ -50,6 +50,7 @@ public final class ScreenToolsController {
         self.settings = settings.clamped()
         ui.settings = self.settings
         ui.controller = self
+        overlays.onTab = { [weak self] in self?.toggleToolbar() }
         overlays.onOptionScroll = { [weak self] clicks in self?.wheelZoom(clicks) }
     }
 

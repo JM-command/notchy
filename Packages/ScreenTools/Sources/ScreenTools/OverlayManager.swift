@@ -1,4 +1,5 @@
 import AppKit
+import ScreenToolsCore
 
 /// Contenu d'un overlay pour un écran. Les coordonnées sont locales à l'écran (origine en bas à gauche).
 @MainActor
@@ -49,6 +50,9 @@ final class OverlayManager {
     var isShown: Bool { factory != nil }
     /// Option + molette : nombre de crans (positif = vers le haut).
     var onOptionScroll: ((Int) -> Void)?
+    var onTab: (() -> Void)?
+    private var keyGlobalMonitor: Any?
+    private var keyLocalMonitor: Any?
 
     init() {
         observers.append(NotificationCenter.default.addObserver(
@@ -168,6 +172,22 @@ final class OverlayManager {
             MainActor.assumeIsolated { self?.handle(e) }
             return e
         }
+        // Tab : le monitor global ne reçoit rien sans Accessibilité, le local couvre la fenêtre clé (dessin).
+        keyGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            MainActor.assumeIsolated { if self?.tabShouldToggle(e) == true { self?.onTab?() } }
+        }
+        keyLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            MainActor.assumeIsolated {
+                if self?.tabShouldToggle(e) == true { self?.onTab?(); return nil }
+                return e
+            }
+        }
+    }
+
+    private func tabShouldToggle(_ e: NSEvent) -> Bool {
+        let editing = NSApp.keyWindow?.firstResponder is NSText
+        let mods = !e.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
+        return TabKeyPolicy.shouldToggleToolbar(keyCode: e.keyCode, hasModifiers: mods, isEditingText: editing)
     }
 
     private func handle(_ e: NSEvent) {
@@ -188,7 +208,9 @@ final class OverlayManager {
     private func stopMonitors() {
         if let m = globalMonitor { NSEvent.removeMonitor(m) }
         if let m = localMonitor { NSEvent.removeMonitor(m) }
-        globalMonitor = nil; localMonitor = nil
+        if let m = keyGlobalMonitor { NSEvent.removeMonitor(m) }
+        if let m = keyLocalMonitor { NSEvent.removeMonitor(m) }
+        globalMonitor = nil; localMonitor = nil; keyGlobalMonitor = nil; keyLocalMonitor = nil
     }
 
     private func pointerMoved() {
