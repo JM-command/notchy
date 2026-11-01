@@ -150,7 +150,13 @@ struct ContentView: View {
                         .frame(height: max(24, vm.effectiveClosedNotchHeight))
                         .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
                 } else {
-                    Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                    HStack(spacing: 0) {
+                        Color.clear.frame(width: 26)
+                        Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                        ClosedQuotaRing()
+                            .frame(width: 14, height: 14)
+                            .frame(width: 26)
+                    }
                 }
             }
             .zIndex(2)
@@ -160,7 +166,7 @@ struct ContentView: View {
                     case .sessions:
                         ModulePlaceholderView(title: "Sessions Claude Code")
                     case .usage:
-                        ModulePlaceholderView(title: "Usage")
+                        UsageView()
                     }
                 }
                 .transition(

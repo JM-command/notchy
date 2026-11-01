@@ -29,3 +29,11 @@ Toutes les modifications notables de Notchy sont documentées ici.
 ### Phase 3 : Onglets Sessions et Usage
 
 - **Ajouté**: Onglets Sessions et Usage vides, remplaçant Home et Shelf
+
+### Phase 4 : Quotas et usage (Agent Burn)
+
+- **Ajouté**: Binaire `agent-burn` v20.0.21 (MIT, arm64) embarqué dans les ressources
+- **Ajouté**: `AgentBurnClient` (Process, timeout 45 s, sortie limitée à 16 Mo) et modèles JSON figés sur la sortie réelle du CLI
+- **Ajouté**: `UsageStore` avec rafraîchissement au plus toutes les 60 s ; échec ou JSON invalide = état inconnu, jamais de valeur périmée
+- **Ajouté**: Onglet Usage (limites Claude et Codex, temps avant reset, dépense équivalente API) et anneau de quota dans la notch fermée
+- **Modifié**: Crédits ccusage et Agent Burn et licence MIT ajoutés à THIRD_PARTY_LICENSES
