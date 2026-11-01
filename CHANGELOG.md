@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.8] - 2026-11-01 18:30
+
+### Phase 26 : Capture dans le header et README
+
+- **Modifié**: Onglet Capture déplacé à droite du header, avant le chat (raccourci Tab inchangé)
+- **Modifié**: README réécrit pour Notchy (retrait des fonctions héritées de Boring Notch)
+
 ## [0.11.7] - 2026-11-01 17:50
 
 ### Phase 25 : À propos, mode démo et mise en page
