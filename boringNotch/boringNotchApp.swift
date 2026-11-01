@@ -86,9 +86,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             depotWatcher.stop()
             DepotController.shared.stop()
         }
-        let tabsOn = enabledTabs().map(\.view)
         CaptureModule.shared.onResult = { [weak self] in self?.openNotchForCapture() }
         if Defaults[.moduleCapture] { CaptureModule.shared.start() } else { CaptureModule.shared.stop() }
+        let tabsOn = enabledTabs().map(\.view)
         if let first = tabsOn.first, !tabsOn.contains(coordinator.currentView) { coordinator.currentView = first }
     }
 
@@ -134,19 +134,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if let provider { DepotController.shared.ingest([provider]) }
             }
         }
-        center.addObserver(forName: .init("ch.irixia.notchy.debug.describe"), object: nil, queue: .main) { [weak self] _ in
         // Capture de test : fabrique une image avec du texte, passe par le vrai pipeline (fichier, OCR, notch).
         center.addObserver(forName: .init("ch.irixia.notchy.debug.captureDemo"), object: nil, queue: .main) { note in
             let mode = note.userInfo?["mode"] as? String ?? "image"
-            let mask = note.userInfo?["mask"] as? String == "1"
             let text = note.userInfo?["text"] as? String ?? "Bonjour Notchy\nCapture et OCR 2026"
+            let mask = note.userInfo?["mask"] as? String == "1"
             Task { @MainActor in
                 if let image = mode == "scroll" ? CaptureModule.demoScrollImage() : CaptureModule.demoImage(text: text, fontSize: CGFloat(Double(note.userInfo?["size"] as? String ?? "") ?? 56)) {
-                    if mask, let id = CaptureModule.shared.items.first?.id { await CaptureModule.shared.maskSensitive(id) }
                     await CaptureModule.shared.ingest(image, mode: mode == "text" ? .text : .image)
+                    if mask, let id = CaptureModule.shared.items.first?.id { await CaptureModule.shared.maskSensitive(id) }
                 }
             }
         }
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.describe"), object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 let lines = (self?.window.map { [$0] } ?? []).map { "notch window=\($0.windowNumber) sharingType=\($0.sharingType == .none ? "none" : $0.sharingType == .readOnly ? "readOnly" : "readWrite") hideDefault=\(Defaults[.hideFromScreenRecording]) visible=\($0.isVisible) frame=\(NSStringFromRect($0.frame))" }
                 try? ((lines + [ScreenToolsModule.shared.controller.describe(), "recording=\(RecordingMode.shared.isOn)"]).joined(separator: "\n")).write(toFile: "/tmp/notchy-describe.txt", atomically: true, encoding: .utf8)
@@ -204,7 +204,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Un contenu glissé entre dans la zone de la notch : elle s'ouvre sur l'onglet Dépôt.
     /// Une capture est prête : la notch s'ouvre sur l'onglet Capture (écran principal en multi-écrans).
     @MainActor
     func openNotchForCapture() {
@@ -222,6 +221,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Un contenu glissé entre dans la zone de la notch : elle s'ouvre sur l'onglet Dépôt.
     @MainActor
     func openNotchForDrag(on screen: NSScreen) {
         guard !RecordingMode.shared.isOn, let uuid = screen.displayUUID else { return }
