@@ -22,6 +22,15 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Modifié**: Carte de question à hauteur fixe, une question à la fois (Étape n/N, Retour, Suivant, Envoyer à la fin), plus de défilement
 - **Corrigé**: Tant qu'une permission ou une question attend, la notch ne se ferme plus à la sortie du pointeur (fermeture manuelle)
 
+## [0.6.2] - 2026-11-01 04:30
+
+### Phase 13 : Anneau de quota restant et graphique Usage au plus près d'Agent Burn
+
+- **Modifié**: Anneau de la barre fermée : arc = quota RESTANT, vert puis orange puis rouge quand il baisse, comme la vue Usage
+- **Ajouté**: Un seul anneau avec l'initiale C ou X de l'agent le plus bas, zone de 20 pt dans les 38 pt de droite
+- **Ajouté**: Graphique Usage : bande du jour courant, surface d'écart au rythme, grille verticale par jour comme Agent Burn
+- **Ajouté**: Tests de l'anneau (seuils de couleur, choix de l'agent le plus bas, initiales)
+
 ## [0.6.1] - 2026-11-01 04:30
 
 ### Phase 12 : Courbe Usage alignée sur Agent Burn

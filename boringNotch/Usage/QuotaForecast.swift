@@ -189,3 +189,34 @@ struct QuotaJournalData: Codable, Equatable, Sendable {
         }
     }
 }
+
+/// Niveau d'alerte de l'anneau de la barre fermée, d'après le quota RESTANT (0 à 1).
+enum QuotaLevel: Equatable {
+    case good, warning, critical
+
+    static func of(remaining: Double) -> QuotaLevel {
+        if remaining > 0.4 { return .good }
+        if remaining > 0.15 { return .warning }
+        return .critical
+    }
+}
+
+enum QuotaWorst {
+    /// Initiale affichée dans l'anneau : C pour Claude, X pour Codex.
+    static func initial(_ agent: String) -> String {
+        switch agent {
+        case "claude": return "C"
+        case "codex": return "X"
+        default: return String(agent.prefix(1)).uppercased()
+        }
+    }
+
+    /// Agent au restant le plus bas ; en cas d'égalité, le premier de la liste.
+    static func pick(_ items: [(agent: String, remaining: Double)]) -> (agent: String, remaining: Double)? {
+        var best: (agent: String, remaining: Double)?
+        for item in items where item.remaining.isFinite {
+            if best == nil || item.remaining < best!.remaining { best = item }
+        }
+        return best
+    }
+}

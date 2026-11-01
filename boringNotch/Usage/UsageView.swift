@@ -354,6 +354,26 @@ private struct QuotaChartView: View {
 
     private var chart: some View {
         Chart {
+            // Bande du jour courant, comme Agent Burn.
+            if let day = UsageFormat.currentDay(forecast) {
+                RectangleMark(xStart: .value("Début", day.start), xEnd: .value("Fin", day.end),
+                              yStart: .value("Bas", 0.0), yEnd: .value("Haut", 100.0))
+                    .foregroundStyle(accent.opacity(0.07))
+            }
+
+            // Écart au rythme : surface entre le restant enregistré et le rythme régulier.
+            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                ForEach([segment.from, segment.to], id: \.date) { sample in
+                    AreaMark(
+                        x: .value("Date", sample.date),
+                        yStart: .value("Rythme", forecast.idealRemaining(at: sample.date)),
+                        yEnd: .value("Restant", sample.remaining),
+                        series: .value("s", "band\(index)"))
+                    .foregroundStyle((segment.ahead ? UsageTheme.ahead : UsageTheme.behind).opacity(0.28))
+                    .interpolationMethod(.linear)
+                }
+            }
+
             // Rythme régulier : 100 % au début, 0 % au reset.
             LineMark(x: .value("Date", forecast.start), y: .value("Restant", 100.0), series: .value("s", "ideal"))
                 .foregroundStyle(UsageTheme.muted)
@@ -411,6 +431,9 @@ private struct QuotaChartView: View {
             }
         }
         .chartXAxis {
+            AxisMarks(values: UsageFormat.gridDates(forecast)) { _ in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color.white.opacity(0.05))
+            }
             AxisMarks(values: axisDates) { value in
                 AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
@@ -625,6 +648,31 @@ enum UsageFormat {
 
     /// Libellés de l'axe X, alignés sur la fenêtre réelle : le milieu de la partie visible de chaque
     /// jour (hebdo, seulement si elle fait au moins un demi-jour) ou chaque heure pleine (5 h).
+    /// Limites de jours (ou d'heures pour 5 h) strictement dans la fenêtre : lignes de grille verticales.
+    static func gridDates(_ forecast: QuotaForecast) -> [Date] {
+        let calendar = Calendar.current
+        let hourly = forecast.duration <= 36_000
+        var result: [Date] = []
+        var cursor = hourly
+            ? (calendar.dateInterval(of: .hour, for: forecast.start)?.start ?? forecast.start)
+            : calendar.startOfDay(for: forecast.start)
+        while cursor < forecast.reset, result.count < 14 {
+            if cursor > forecast.start { result.append(cursor) }
+            guard let next = calendar.date(byAdding: hourly ? .hour : .day, value: 1, to: cursor) else { break }
+            cursor = next
+        }
+        return result
+    }
+
+    /// Jour courant borné à la fenêtre (nil pour une fenêtre de quelques heures).
+    static func currentDay(_ forecast: QuotaForecast) -> (start: Date, end: Date)? {
+        guard forecast.duration > 36_000 else { return nil }
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: forecast.observedAt)
+        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
+        return (max(day, forecast.start), min(next, forecast.reset))
+    }
+
     static func axisDates(_ forecast: QuotaForecast) -> [Date] {
         let calendar = Calendar.current
         if forecast.duration <= 36_000 {

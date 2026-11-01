@@ -86,6 +86,20 @@ check(tolSeg.allSatisfy { $0.ahead }, "segment proche du rythme : vert")
 let earlySeg = QuotaChartMath.segments([s(0, 100), s(0.02, 90)], forecast: f0)
 check(earlySeg.count == 1 && earlySeg[0].ahead, "segment en tout début de cycle : vert")
 
+// --- Anneau (restant) ---
+check(QuotaLevel.of(remaining: 0.99) == .good, "anneau : 99 % restant vert")
+check(QuotaLevel.of(remaining: 0.41) == .good, "anneau : 41 % vert")
+check(QuotaLevel.of(remaining: 0.4) == .warning, "anneau : 40 % orange")
+check(QuotaLevel.of(remaining: 0.16) == .warning, "anneau : 16 % orange")
+check(QuotaLevel.of(remaining: 0.15) == .critical, "anneau : 15 % rouge")
+check(QuotaLevel.of(remaining: 0) == .critical, "anneau : 0 % rouge")
+check(QuotaWorst.initial("claude") == "C" && QuotaWorst.initial("codex") == "X", "initiales C et X")
+check(QuotaWorst.pick([]) == nil, "pire : aucun agent")
+check(QuotaWorst.pick([("claude", 0.78), ("codex", 0.99)])?.agent == "claude", "pire : Claude à 78 %")
+check(QuotaWorst.pick([("claude", 0.9), ("codex", 0.3)])?.agent == "codex", "pire : Codex à 30 %")
+check(QuotaWorst.pick([("claude", 0.5), ("codex", 0.5)])?.agent == "claude", "pire : égalité = premier")
+check(QuotaWorst.pick([("claude", .nan), ("codex", 0.7)])?.agent == "codex", "pire : valeur invalide ignorée")
+
 // --- Journal ---
 var flat = QuotaJournalData()
 for i in 0..<10 { flat.record(QuotaSample(date: now.addingTimeInterval(Double(i) * 600), remaining: 70), key: "f") }

@@ -23,6 +23,9 @@ enum QuotaState: Equatable {
     case loaded(AgentQuota)
 
     /// Plus forte utilisation parmi les fenêtres connues (5 h ou hebdo).
+    /// Quota restant (0 à 1) de la fenêtre la plus entamée.
+    var remainingFraction: Double? { usedFraction.map { 1 - $0 } }
+
     var usedFraction: Double? {
         guard case .loaded(let quota) = self else { return nil }
         return quota.windows.map(\.usedPercent).max().map { $0 / 100 }
@@ -153,9 +156,11 @@ final class UsageStore: ObservableObject {
         return session
     }
 
-    /// Fraction d'usage la plus élevée parmi les agents connus, nil si tout est inconnu.
-    var worstFraction: Double? {
-        states.values.compactMap(\.usedFraction).max()
+    /// Agent au quota restant le plus bas (le « pire »), nil si tout est inconnu.
+    var worst: (agent: String, remaining: Double)? {
+        QuotaWorst.pick(Self.agents.compactMap { agent in
+            states[agent]?.remainingFraction.map { (agent: agent, remaining: $0) }
+        })
     }
 
     /// Nombre de fenêtres de la carte la plus haute, pour dimensionner la notch ouverte.
