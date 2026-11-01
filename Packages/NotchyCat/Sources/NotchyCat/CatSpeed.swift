@@ -6,7 +6,7 @@ public struct CatConfig: Equatable {
     public var minRunFPS: Double = 4
     public var maxRunFPS: Double = 24
     /// Cadence de la respiration au repos.
-    public var restFPS: Double = 1.2
+    public var restFPS: Double = 2.5
     /// Seuils (avec hysteresis) de passage repos <-> course sur la charge lissée.
     public var restEnter: Double = 0.04
     public var restExit: Double = 0.08

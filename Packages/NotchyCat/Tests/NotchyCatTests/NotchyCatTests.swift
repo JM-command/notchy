@@ -103,16 +103,50 @@ final class CPUTicksTests: XCTestCase {
 }
 
 final class CatSpritesTests: XCTestCase {
-    func testFrameCountsAndSize() {
-        XCTAssertEqual(CatSprites.run.count, 8)
-        XCTAssertEqual(CatSprites.rest.count, 2)
-        XCTAssertEqual(CatSprites.run[0].width, CatSprites.gridWidth * CatSprites.scale)
+    private func alpha(_ image: CGImage) -> [UInt8] {
+        let w = image.width, h = image.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = CGContext(data: &data, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return stride(from: 3, to: data.count, by: 4).map { data[$0] }
     }
 
-    func testRunFramesAreDistinctAndNonEmpty() {
-        let grids = (0..<CatSprites.runFrameCount).map { CatSprites.runGrid($0).cells }
-        XCTAssertEqual(Set(grids).count, grids.count)
-        for g in grids { XCTAssertTrue(g.contains(true)) }
+    func testFrameCountsAndSize() {
+        XCTAssertEqual(CatSprites.run.count, 10)
+        XCTAssertEqual(CatSprites.rest.count, 8)
+        for f in CatSprites.run + CatSprites.rest {
+            XCTAssertEqual(f.width, CatSprites.gridWidth * CatSprites.scale)
+            XCTAssertEqual(f.height, CatSprites.gridHeight * CatSprites.scale)
+        }
+    }
+
+    func testFramesAreDistinctAndNonEmpty() {
+        let frames = (CatSprites.run + CatSprites.rest).map(alpha)
+        XCTAssertEqual(Set(frames).count, frames.count)
+        for f in frames { XCTAssertTrue(f.contains { $0 > 200 }) }
+    }
+
+    func testCatIsNeverCropped() {
+        // Aucun pixel opaque sur le pourtour : la silhouette tient entièrement dans la zone.
+        for f in CatSprites.run + CatSprites.rest {
+            let a = alpha(f), w = f.width, h = f.height
+            for x in 0..<w {
+                XCTAssertEqual(a[x], 0); XCTAssertEqual(a[(h - 1) * w + x], 0)
+            }
+            for y in 0..<h {
+                XCTAssertEqual(a[y * w], 0); XCTAssertEqual(a[y * w + w - 1], 0)
+            }
+        }
+    }
+
+    func testRunCycleLoopsSmoothly() {
+        // La dernière image doit être plus proche de la première que de n'importe quelle autre image de mi-cycle.
+        func diff(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) } }
+        let r = CatSprites.run.map(alpha)
+        let wrap = diff(r[r.count - 1], r[0])
+        XCTAssertLessThan(wrap, diff(r[0], r[r.count / 2]))
     }
 }
 

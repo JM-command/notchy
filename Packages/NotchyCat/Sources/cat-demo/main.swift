@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 if let i = CommandLine.arguments.firstIndex(of: "--dump"), i + 1 < CommandLine.arguments.count {
     let frames = CatSprites.run + CatSprites.rest
     let w = frames[0].width, h = frames[0].height
-    let cols = 5, rows = (frames.count + cols - 1) / cols, pad = 8
+    let cols = 6, rows = (frames.count + cols - 1) / cols, pad = 8
     let cw = cols * (w + pad) + pad, ch = rows * (h + pad) + pad
     let ctx = CGContext(data: nil, width: cw, height: ch, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpaceCreateDeviceRGB(),

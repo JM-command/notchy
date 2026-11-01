@@ -10,6 +10,16 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Corrigé**: Barre fermée élargie (zones latérales 38 pt), chat centré verticalement sans rognage, point vert dégagé
 - **Modifié**: Libellé de l'onglet Sessions vide : « 0 session » (neutre, sans mention de Claude)
 
+## [0.3.1] - 2026-11-01 03:45
+
+### Phase 7 : Chat CPU redessiné
+
+- **Modifié**: Chat de la barre fermée redessiné en silhouette pleine lissée (galop 10 images, repos 8 images avec respiration et queue qui bat), remplace le pixel art 22x13
+- **Modifié**: Sprites en template image avec yeux découpés, marge intégrée pour ne jamais rogner queue, pattes ni oreilles
+- **Modifié**: Cadence de respiration au repos portée à 2,5 img/s pour un cycle d'environ 3 s
+- **Ajouté**: Tests sur la taille des images, leur unicité, l'absence de rognage et le bouclage du cycle de course
+- **Ajouté**: Planche de sprites et capture du rendu dans `Packages/NotchyCat/Docs`
+
 ## [0.3.0] - 2026-11-01 03:18
 
 ### Phase 6 : Outils d'écran, mode enregistrement et réglages
