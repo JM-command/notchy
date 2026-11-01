@@ -1,0 +1,31 @@
+# Changelog
+
+Toutes les modifications notables de Notchy sont documentées ici.
+
+## [0.1.0] - 2026-11-01 03:00
+
+### Phase 0 : Base Boring Notch
+
+- **Ajouté**: Import de Boring Notch (GPL-3.0) comme base du fork privé
+- **Modifié**: Sandbox retiré des entitlements pour lire les sessions Claude Code
+
+### Phase 1 : Renommage Notchy
+
+- **Modifié**: Nom d'affichage et produit Notchy, bundle id `ch.irixia.notchy`
+- **Modifié**: Descriptions Info.plist `NSAppleEventsUsageDescription` et `NSScreenCaptureDescription` en français
+- **Modifié**: Menus et fenêtre de réglages en français, réglages réduits à l'essentiel
+
+### Phase 2 : Nettoyage des modules inutiles
+
+- **Supprimé**: Musique, MediaControllers, mediaremote-adapter et visualiseurs
+- **Supprimé**: Calendrier, rappels, webcam et miroir
+- **Supprimé**: Shelf, drag detector et services de partage
+- **Supprimé**: HUD volume et luminosité, interception des touches média, batterie, live activities
+- **Supprimé**: Tips, onboarding, écran de nouveautés et animation d'accueil
+- **Supprimé**: Sparkle, appcast et helper XPC (accessibilité, plus utilisés)
+- **Supprimé**: Dépendances Lottie, MacroVisionKit, AsyncXPCConnection, Pow, Introspect et Collections
+- **Supprimé**: Entitlements caméra, calendriers et exceptions Spotify/Music
+
+### Phase 3 : Onglets Sessions et Usage
+
+- **Ajouté**: Onglets Sessions et Usage vides, remplaçant Home et Shelf
