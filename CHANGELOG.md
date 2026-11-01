@@ -2,6 +2,12 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.4] - 2026-11-01 05:30
+
+### Phase 10 : Contraste des boutons de la carte question
+
+- **Corrigé**: Boutons Suivant et Envoyer désactivés lisibles (pastille grise, texte clair) au lieu de blanc sur blanc
+
 ## [0.6.3] - 2026-11-01 05:10
 
 ### Phase 9 : Design de la carte question

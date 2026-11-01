@@ -155,6 +155,7 @@ struct QuestionCard: View {
     private var items: [QuestionItem] { question.questions }
     private var current: QuestionItem { items[min(step, items.count - 1)] }
     private var isLast: Bool { step >= items.count - 1 }
+    private var allAnswered: Bool { items.allSatisfy { !(selection[$0.question] ?? []).isEmpty } }
     private var currentAnswered: Bool { !(selection[current.question] ?? []).isEmpty }
 
     var body: some View {
@@ -191,11 +192,11 @@ struct QuestionCard: View {
                 }
                 if isLast {
                     Button("Envoyer") { send() }
-                        .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
-                        .disabled(!items.allSatisfy { !(selection[$0.question] ?? []).isEmpty })
+                        .buttonStyle(.plain).modifier(PrimaryPill(enabled: allAnswered))
+                        .disabled(!allAnswered)
                 } else {
                     Button("Suivant") { step += 1 }
-                        .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
+                        .buttonStyle(.plain).modifier(PrimaryPill(enabled: currentAnswered))
                         .disabled(!currentAnswered)
                 }
             }
@@ -257,5 +258,17 @@ struct QuestionCard: View {
             answers[item.question] = picked.joined(separator: ", ")
         }
         SessionsController.shared.answer(question, answers: answers)
+    }
+}
+
+/// Bouton principal : pastille blanche active, gris lisible (texte clair sur fond gris) quand désactivé.
+private struct PrimaryPill: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(enabled ? Color.black : Color.white.opacity(0.6))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(enabled ? Color.white : Color.white.opacity(0.18)))
     }
 }
