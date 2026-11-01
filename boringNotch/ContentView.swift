@@ -182,7 +182,7 @@ struct ContentView: View {
                             }
                         }
                         .frame(width: 38, height: vm.effectiveClosedNotchHeight, alignment: .center)
-                        Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                        Rectangle().fill(.clear).frame(width: closedCenterWidth, height: vm.effectiveClosedNotchHeight)
                         Group {
                             if recording.isOn {
                                 RecordingDot()
@@ -223,6 +223,13 @@ struct ContentView: View {
                 .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
             }
         }
+    }
+
+    /// Largeur du centre de la barre fermée. Avec une vraie encoche, les côtés démarrent 6 pt hors de l'encoche matérielle.
+    private var closedCenterWidth: CGFloat {
+        let screen = vm.screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
+        let hasNotch = (screen?.safeAreaInsets.top ?? 0) > 0
+        return hasNotch ? vm.closedNotchSize.width + 8 : vm.closedNotchSize.width - 20
     }
 
     private func doOpen() {
