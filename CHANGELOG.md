@@ -14,6 +14,16 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Modifié**: Réglages « Outils d'écran » scindés en sections projecteur, zoom, curseur, dessin; réglages Codable rétrocompatibles
 - **Modifié**: `circular` de la loupe remplacé par `shape`; épaisseur maximale 50 pt
 
+## [0.5.0] - 2026-11-01 05:10
+
+### Phase 8 : Identité visuelle, DMG et Réglages
+
+- **Ajouté**: Icône originale (squircle, notch noire avec point vivant et égaliseur), générée par `Scripts/make-icon.swift`
+- **Ajouté**: `Scripts/make-dmg.sh` produit `dist/Notchy.dmg` (Release arm64 ad hoc, fond, flèche, icône de volume)
+- **Modifié**: Réglages en barre latérale à icônes, une page par fonction, page À propos avec crédits et licence
+- **Modifié**: Sections Hooks et Outils d'écran isolées dans `SettingsUI/Sections/` pour limiter les conflits
+- **Supprimé**: Ancienne icône issue de Boring Notch
+
 ## [0.4.0] - 2026-11-01 03:40
 
 ### Phase 7 : Sessions Codex et questions interactives

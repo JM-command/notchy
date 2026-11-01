@@ -2,62 +2,75 @@
 //  SettingsView.swift
 //  boringNotch
 //
-//  Réglages minimaux de Notchy.
+//  Réglages Notchy : barre latérale à icônes et une page par fonction.
+//  Les pages vivent dans SettingsUI/ ; Hooks et Outils d'écran dans SettingsUI/Sections/.
 //
 
 import Defaults
-import KeyboardShortcuts
-import ScreenToolsCore
-import LaunchAtLogin
 import NotchyHooks
+import ScreenToolsCore
 import SwiftUI
 
 struct SettingsView: View {
-    @Default(.menubarIcon) var menubarIcon
-    @Default(.openNotchOnHover) var openNotchOnHover
-    @Default(.minimumHoverDuration) var minimumHoverDuration
-    @Default(.enableHaptics) var enableHaptics
-    @Default(.showOnAllDisplays) var showOnAllDisplays
-    @Default(.enableShadow) var enableShadow
+    /// NOTCHY_SETTINGS_TAB=about ouvre directement une page (captures et tests).
+    @State private var selection: SettingsTab = ProcessInfo.processInfo.environment["NOTCHY_SETTINGS_TAB"].flatMap(SettingsTab.init(rawValue:)) ?? .general
     @StateObject private var hooks = HooksInstallController()
     @StateObject private var screenTools = ScreenToolsModule.shared
-    @ObservedObject private var recording = RecordingMode.shared
 
     var body: some View {
-        Form {
-            Section("Général") {
-                LaunchAtLogin.Toggle("Lancer Notchy à l'ouverture de session")
-                Defaults.Toggle("Afficher l'icône dans la barre de menu", key: .menubarIcon)
-                Defaults.Toggle("Afficher sur tous les écrans", key: .showOnAllDisplays)
-            }
-            Section("Modules") {
-                Defaults.Toggle("Sessions Claude Code", key: .moduleSessions)
-                Defaults.Toggle("Usage et quotas", key: .moduleUsage)
-                Defaults.Toggle("Chat dans la notch", key: .moduleChat)
-                Defaults.Toggle("Outils d'écran", key: .moduleScreenTools)
-            }
-            Section("Mode enregistrement") {
-                KeyboardShortcuts.Recorder("Raccourci", name: .toggleRecordingMode) { _ in screenTools.syncHotkeys() }
-                Toggle("Mode enregistrement actif", isOn: Binding(get: { recording.isOn }, set: { recording.set($0) }))
-                Text("La notch et le chat disparaissent de la capture d'écran. Les overlays des outils d'écran restent visibles.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            ScreenToolsSection(module: screenTools)
-            Section("Comportement") {
-                Defaults.Toggle("Ouvrir la notch au survol", key: .openNotchOnHover)
-                if openNotchOnHover {
-                    Slider(value: $minimumHoverDuration, in: 0...1, step: 0.1) {
-                        Text("Délai de survol : \(minimumHoverDuration, specifier: "%.1f") s")
+        NavigationSplitView {
+            List(selection: $selection) {
+                ForEach(Array(SettingsTab.groups.enumerated()), id: \.offset) { _, group in
+                    if let title = group.title {
+                        Section(title) { rows(group.tabs) }
+                    } else {
+                        Section { rows(group.tabs) }
                     }
                 }
-                Defaults.Toggle("Retour haptique", key: .enableHaptics)
             }
-            Section("Apparence") {
-                Defaults.Toggle("Ombre", key: .enableShadow)
-            }
-            HooksSection(controller: hooks)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 250)
+        } detail: {
+            page
+                .navigationTitle(selection.title)
         }
-        .formStyle(.grouped)
-        .frame(minWidth: 480, minHeight: 520)
+        .frame(minWidth: 760, minHeight: 540)
+    }
+
+    @ViewBuilder
+    private func rows(_ tabs: [SettingsTab]) -> some View {
+        ForEach(tabs) { tab in
+            Label { Text(tab.title) } icon: { IconTile(symbol: tab.symbol, tint: tab.tint) }
+                .padding(.vertical, 1)
+                .tag(tab)
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch selection {
+        case .general: GeneralPage()
+        case .modules: ModulesPage()
+        case .sessions:
+            Form {
+                PageHeader(tab: .sessions)
+                Section {
+                    ModuleToggleRow(symbol: SettingsTab.sessions.symbol, tint: SettingsTab.sessions.tint,
+                                    title: "Activer les sessions", detail: "Liste des agents actifs dans la notch.",
+                                    key: .moduleSessions)
+                }
+                HooksSection(controller: hooks)
+            }
+            .formStyle(.grouped)
+        case .usage: UsagePage()
+        case .chat: ChatPage()
+        case .screenTools:
+            Form {
+                PageHeader(tab: .screenTools)
+                ScreenToolsSection(module: screenTools)
+            }
+            .formStyle(.grouped)
+        case .recording: RecordingPage(screenTools: screenTools)
+        case .about: AboutPage()
+        }
     }
 }
