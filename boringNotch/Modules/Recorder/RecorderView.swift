@@ -1,0 +1,186 @@
+//
+//  RecorderView.swift
+//  Notchy
+//
+//  Onglet Enregistreur : démarrer, pause, arrêter, puis le fichier MP4 avec ses actions.
+//
+
+import AppKit
+import KeyboardShortcuts
+import RecorderCore
+import SwiftUI
+
+struct RecorderView: View {
+    @ObservedObject private var module = RecorderModule.shared
+    @ObservedObject private var timer = RecorderModule.shared.timer
+
+    var body: some View {
+        Group {
+            switch module.state {
+            case .idle, .preparing: setup
+            case .recording, .paused, .finishing: running
+            case .finished(let url): finished(url)
+            case .failed(let message): failure(message)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: Avant
+
+    private var setup: some View {
+        HStack(spacing: 18) {
+            VStack(spacing: 6) {
+                Button { module.toggle() } label: {
+                    ZStack {
+                        Circle().fill(Color.red.opacity(0.9)).frame(width: 56, height: 56)
+                        if module.state == .preparing {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Circle().fill(Color.white).frame(width: 20, height: 20)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(module.state == .preparing)
+                Text(module.state == .preparing ? "Préparation..." : "Enregistrer")
+                    .font(.system(size: 11, weight: .medium))
+                Text(shortcutText).font(.caption2).foregroundStyle(.tertiary)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                toggle("Bulle caméra", "camera.fill", $module.settings.cameraEnabled)
+                toggle("Micro", "mic.fill", $module.settings.microphoneEnabled)
+                if module.settings.cameraEnabled {
+                    HStack(spacing: 6) {
+                        Picker("", selection: $module.settings.bubbleSize) {
+                            ForEach(BubbleSize.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 96)
+                        toggle("Miroir", "arrow.left.and.right.righttriangle.left.righttriangle.right", $module.settings.mirror)
+                    }
+                }
+            }
+            if let notice = module.notice {
+                Text(notice).font(.caption).foregroundStyle(.secondary).frame(maxWidth: 160, alignment: .leading)
+            }
+        }
+    }
+
+    private func toggle(_ title: String, _ symbol: String, _ binding: Binding<Bool>) -> some View {
+        Button { binding.wrappedValue.toggle() } label: {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 11, weight: .medium)).lineLimit(1).fixedSize()
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(Capsule().fill(binding.wrappedValue ? Color.accentColor.opacity(0.85) : Color.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Pendant
+
+    private var running: some View {
+        HStack(spacing: 22) {
+            HStack(spacing: 8) {
+                Circle().fill(module.state == .recording ? Color.red : Color.orange).frame(width: 9, height: 9)
+                Text(timer.text)
+                    .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(module.state == .paused ? .secondary : .primary)
+            }
+            if module.state == .finishing {
+                ProgressView().controlSize(.small)
+                Text("Finalisation...").font(.callout).foregroundStyle(.secondary)
+            } else {
+                round(module.state == .paused ? "play.fill" : "pause.fill", module.state == .paused ? "Reprendre" : "Pause") {
+                    module.state == .paused ? module.resume() : module.pause()
+                }
+                round("stop.fill", "Arrêter", tint: .red) { module.toggle() }
+            }
+        }
+    }
+
+    private func round(_ symbol: String, _ help: String, tint: Color = .white, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .bold)).foregroundStyle(tint == .red ? .white : .primary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(tint == .red ? Color.red.opacity(0.9) : Color.white.opacity(0.14)))
+        }
+        .buttonStyle(.plain).help(help)
+    }
+
+    // MARK: Après
+
+    private func finished(_ url: URL) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Group {
+                if let image = module.thumbnail {
+                    Image(nsImage: image).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "film").font(.title).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 190, height: 112)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.07)))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.15), lineWidth: 1))
+            .onDrag { NSItemProvider(object: url as NSURL) }
+            .help("Glisse la vidéo vers une app, le Finder ou un mail")
+            VStack(alignment: .leading, spacing: 8) {
+                Text(url.lastPathComponent).font(.system(size: 12, weight: .semibold)).lineLimit(2)
+                Text("\(RecordingClock.format(module.lastDuration)) · \(Self.size(of: url))")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    action("Ouvrir", "play.rectangle") { module.open(url) }
+                    action("Révéler", "folder") { module.reveal(url) }
+                    action("Dépôt", "tray.and.arrow.down") { module.sendToDepot(url) }
+                }
+                HStack(spacing: 6) {
+                    action("Nouveau", "record.circle") { module.dismissResult() }
+                }
+            }
+        }
+    }
+
+    private func action(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: symbol).font(.system(size: 11, weight: .medium)).labelStyle(.titleAndIcon).lineLimit(1).fixedSize()
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(Capsule().fill(Color.white.opacity(0.1)))
+    }
+
+    private func failure(_ message: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(.orange)
+            Text(message).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(4)
+            action("OK", "checkmark") { module.dismissResult() }
+        }
+        .padding(.horizontal, 24)
+    }
+
+    private var shortcutText: String {
+        KeyboardShortcuts.getShortcut(for: .recorderToggle)?.description ?? "(aucun raccourci)"
+    }
+
+    private static func size(of url: URL) -> String {
+        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 } ?? 0
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+}
+
+/// Minuteur dans la barre fermée pendant l'enregistrement.
+struct RecorderTimerBadge: View {
+    @ObservedObject private var module = RecorderModule.shared
+    @ObservedObject private var timer = RecorderModule.shared.timer
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Circle().fill(module.state == .paused ? Color.orange : Color.red).frame(width: 5, height: 5)
+            Text(timer.text)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .help("Enregistrement en cours")
+    }
+}

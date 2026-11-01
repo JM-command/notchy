@@ -1,0 +1,83 @@
+//
+//  RecorderPage.swift
+//  Notchy
+//
+//  Page de Réglages du module Enregistreur : raccourci, caméra, micro, dossier de sortie.
+//
+
+import AppKit
+import KeyboardShortcuts
+import RecorderCore
+import RecorderKit
+import SwiftUI
+
+struct RecorderPage: View {
+    @ObservedObject private var module = RecorderModule.shared
+
+    var body: some View {
+        Form {
+            PageHeader(tab: .recorder)
+            Section {
+                ModuleToggleRow(symbol: SettingsTab.recorder.symbol, tint: SettingsTab.recorder.tint,
+                                title: "Activer l'enregistreur", detail: "Onglet Enregistreur et minuteur dans la barre fermée.",
+                                key: .moduleRecorder)
+            }
+            Section("Raccourci") {
+                KeyboardShortcuts.Recorder("Démarrer / arrêter", name: .recorderToggle)
+                HelpText("Distinct du Mode enregistrement (Ctrl+Option+R) qui masque la notch.")
+            }
+            Section("Bulle caméra") {
+                Toggle("Afficher la bulle caméra", isOn: $module.settings.cameraEnabled)
+                Picker("Taille", selection: $module.settings.bubbleSize) {
+                    ForEach(BubbleSize.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Miroir", isOn: $module.settings.mirror)
+                Toggle("Inclure la bulle dans la vidéo", isOn: $module.settings.bubbleInVideo)
+                HelpText("La bulle est une fenêtre flottante que tu déplaces à la souris. Les autres fenêtres de Notchy ne sont jamais enregistrées.")
+            }
+            Section("Son") {
+                Toggle("Enregistrer le micro", isOn: $module.settings.microphoneEnabled)
+            }
+            Section("Fichiers") {
+                LabeledContent("Dossier") {
+                    Text(module.settings.outputFolder().path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Choisir...") { chooseFolder() }
+                    Button("Par défaut") { module.settings.customFolderPath = nil }
+                        .disabled(module.settings.customFolderPath == nil)
+                    Button("Ouvrir") { module.openOutputFolder() }
+                }
+                HelpText("Par défaut ~/Movies/Notchy, en MP4 (H.264). Aucun envoi sur le réseau.")
+            }
+            Section("Permissions") {
+                permissionRow("Enregistrement de l'écran", granted: RecorderPermissions.screenGranted,
+                              pane: "Privacy_ScreenCapture")
+                permissionRow("Caméra", granted: RecorderPermissions.cameraStatus == .authorized, pane: "Privacy_Camera")
+                permissionRow("Micro", granted: RecorderPermissions.microphoneStatus == .authorized, pane: "Privacy_Microphone")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func permissionRow(_ title: String, granted: Bool, pane: String) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: 8) {
+                Text(granted ? "Autorisé" : "À autoriser").foregroundStyle(granted ? .green : .secondary)
+                Button("Ouvrir") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
+                }
+            }
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Choisir"
+        if panel.runModal() == .OK, let url = panel.url { module.settings.customFolderPath = url.path }
+    }
+}

@@ -73,6 +73,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyModules() {
         if Defaults[.moduleSessions] { SessionsController.shared.start() } else { SessionsController.shared.stop() }
         if Defaults[.moduleUsage] { UsageStore.shared.start() } else { UsageStore.shared.stop() }
+        RecorderModule.shared.onResult = { [weak self] in self?.openNotchForRecorder() }
+        if Defaults[.moduleRecorder] { RecorderModule.shared.start() } else { RecorderModule.shared.stop() }
         if Defaults[.moduleChat] { CatController.shared.start() } else { CatController.shared.stop() }
         if Defaults[.moduleScreenTools] { ScreenToolsModule.shared.start() } else { ScreenToolsModule.shared.stop() }
         if Defaults[.moduleDepot] {
@@ -368,7 +370,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()
-        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, .moduleCapture, options: [])
+        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, .moduleRecorder, .moduleCapture, options: [])
             .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }
             .store(in: &moduleObservers)
 

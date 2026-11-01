@@ -24,6 +24,7 @@ struct ContentView: View {
     @Default(.moduleChat) private var chatEnabled
     @Default(.moduleDepot) private var depotEnabled
     @ObservedObject var depot = DepotController.shared
+    @ObservedObject var recorder = RecorderModule.shared
     @State private var hoverTask: Task<Void, Never>?
     @State private var isHovering: Bool = false
 
@@ -196,6 +197,8 @@ struct ContentView: View {
                         Group {
                             if recording.isOn {
                                 RecordingDot()
+                            } else if recorder.state.showsTimer {
+                                RecorderTimerBadge()
                             } else if usageEnabled {
                                 ClosedQuotaRing().frame(width: 20, height: 20)
                             } else {
@@ -222,6 +225,8 @@ struct ContentView: View {
                             UsageView()
                         case .depot:
                             DepotView()
+                        case .recorder:
+                            RecorderView()
                         case .capture:
                             CaptureView()
                         }

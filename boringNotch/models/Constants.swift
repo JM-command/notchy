@@ -38,6 +38,9 @@ extension Defaults.Keys {
     static let moduleUsage = Key<Bool>("moduleUsage", default: true)
     static let moduleDepot = Key<Bool>("moduleDepot", default: true)
     static let depotRetentionDays = Key<Int>("depotRetentionDays", default: 7)
+    static let moduleRecorder = Key<Bool>("moduleRecorder", default: true)
+    /// Réglages de l'enregistreur (caméra, micro, dossier), JSON de `RecorderSettings`.
+    static let recorderSettingsData = Key<Data?>("recorderSettingsData", default: nil)
     static let moduleCapture = Key<Bool>("moduleCapture", default: true)
     /// Réglages de capture (format, dossier), JSON de `CaptureSettings`.
     static let captureSettingsData = Key<Data?>("captureSettingsData", default: nil)

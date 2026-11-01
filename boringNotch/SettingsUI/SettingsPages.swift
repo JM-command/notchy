@@ -59,6 +59,9 @@ struct ModulesPage: View {
                 ModuleToggleRow(symbol: SettingsTab.depot.symbol, tint: SettingsTab.depot.tint,
                                 title: "Dépôt de fichiers", detail: "Étagère temporaire : fichiers, images et texte.",
                                 key: .moduleDepot)
+                ModuleToggleRow(symbol: SettingsTab.recorder.symbol, tint: SettingsTab.recorder.tint,
+                                title: "Enregistreur d'écran", detail: "Écran en MP4 avec bulle caméra, minuteur dans la notch.",
+                                key: .moduleRecorder)
                 ModuleToggleRow(symbol: SettingsTab.capture.symbol, tint: SettingsTab.capture.tint,
                                 title: "Capture d'écran", detail: "Capture de zone et lecture du texte (OCR).",
                                 key: .moduleCapture)

@@ -63,6 +63,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
         case .usage: UsagePage()
         case .depot: DepotPage()
+        case .recorder: RecorderPage()
         case .capture: CapturePage()
         case .chat: ChatPage()
         case .screenTools:

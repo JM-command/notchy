@@ -2,6 +2,20 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.9.0] - 2026-11-01 05:00
+
+### Phase 15 : Module Enregistreur (écran en MP4 avec bulle caméra)
+
+- **Ajouté**: Onglet Enregistreur : démarrer, pause, arrêter, avec minuteur dans la barre fermée et raccourci global Ctrl+Option+V (réglable)
+- **Ajouté**: Capture de l'écran de la notch via ScreenCaptureKit vers un MP4 H.264, micro AAC en option, pause qui recale la ligne de temps
+- **Ajouté**: Bulle caméra flottante ronde et déplaçable (tailles S/M/L, miroir), capturée dans la vidéo comme une fenêtre normale ou exclue au choix
+- **Ajouté**: Les fenêtres de Notchy sont exclues de la vidéo (filtre rafraîchi toutes les 2 s), sauf la bulle si elle est voulue
+- **Ajouté**: Fin d'enregistrement : miniature et fichier dans la notch avec Ouvrir, Révéler, glisser dehors et envoi au Dépôt
+- **Ajouté**: Dossier ~/Movies/Notchy (réglable), nommage horodaté sans doublon, page Réglages avec l'état des permissions écran, caméra et micro
+- **Ajouté**: Package local NotchyRecorder (RecorderCore, RecorderKit), 10 tests sur états, chronomètre, nommage et réglages
+- **Ajouté**: NSCameraUsageDescription, NSMicrophoneUsageDescription et entitlements caméra et micro
+- **Modifié**: Distinct du Mode enregistrement (Ctrl+Option+R) qui masque la notch, laissé intact
+
 ## [0.8.0] - 2026-11-01 04:55
 
 ### Phase 14 : Module Capture (capture de zone et OCR)

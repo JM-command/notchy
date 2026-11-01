@@ -19,6 +19,7 @@ let allTabs = [
     TabModel(label: "Sessions", icon: "terminal.fill", view: .sessions),
     TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage),
     TabModel(label: "Dépôt", icon: "tray.full.fill", view: .depot),
+    TabModel(label: "Enregistreur", icon: "record.circle.fill", view: .recorder),
     TabModel(label: "Capture", icon: "viewfinder", view: .capture)
 ]
 
@@ -29,6 +30,7 @@ let allTabs = [
         case .sessions: return Defaults[.moduleSessions]
         case .usage: return Defaults[.moduleUsage]
         case .depot: return Defaults[.moduleDepot]
+        case .recorder: return Defaults[.moduleRecorder]
         case .capture: return Defaults[.moduleCapture]
         }
     }
