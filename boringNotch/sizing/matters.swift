@@ -27,6 +27,8 @@ let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchH
     if view == .usage {
         return min(UsageLayout.height(expanded: UsageStore.shared.detailsExpanded), maxOpenNotchHeight)
     }
+    // Le moniteur système (cœurs, mémoire, 8 processus) dépasse la hauteur par défaut.
+    if view == .chat { return min(max(openNotchSize.height, 216), maxOpenNotchHeight) }
     guard view == .sessions else { return openNotchSize.height }
     let controller = SessionsController.shared
     let cards = controller.questions.count + controller.pending.count + controller.sessions.count

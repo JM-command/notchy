@@ -104,9 +104,10 @@ struct CaptureView: View {
 
     private func action(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            Label(title, systemImage: symbol).font(.system(size: 11, weight: .medium)).labelStyle(.titleAndIcon).lineLimit(1).fixedSize()
+            Label(title, systemImage: symbol).font(.system(size: 11, weight: .medium)).labelStyle(.iconOnly).fixedSize()
         }
         .buttonStyle(.plain)
+        .help(title)
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(Capsule().fill(Color.white.opacity(0.1)))
     }
