@@ -139,6 +139,31 @@ final class DepotStoreTests: XCTestCase {
         XCTAssertTrue(reloaded.items.isEmpty)
     }
 
+    func testRemovingOneItemLeavesOthersUntouched() throws {
+        let store = makeStore()
+        let a = try store.addText("a")
+        let b = try store.addFile(copying: try makeSource("b.txt", "bb"))
+        let c = try store.addText("c")
+        store.remove(b.id)
+        XCTAssertEqual(Set(store.items.map(\.id)), [a.id, c.id])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.fileURL(for: a).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.fileURL(for: c).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.folder(for: b).path))
+        let reloaded = makeStore()
+        reloaded.load()
+        XCTAssertEqual(Set(reloaded.items.map(\.id)), [a.id, c.id])
+        store.remove(UUID())   // id inconnu : sans effet
+        XCTAssertEqual(store.items.count, 2)
+    }
+
+    func testRemovingCopyNeverTouchesOriginal() throws {
+        let store = makeStore()
+        let src = try makeSource("original.txt", "x")
+        let item = try store.addFile(copying: src)
+        store.remove(item.id)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: src.path))
+    }
+
     func testSizeLimitAndOrphans() throws {
         let store = makeStore()
         _ = try store.addText("abcdef")

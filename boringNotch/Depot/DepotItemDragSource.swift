@@ -34,6 +34,13 @@ struct DepotItemDragSource: NSViewRepresentable {
         private var mouseDownPoint: NSPoint?
         private var dragged = false
 
+        /// Le coin haut droit reste au bouton croix de SwiftUI.
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let local = convert(point, from: superview)
+            let corner = NSRect(x: bounds.maxX - 26, y: isFlipped ? 0 : bounds.maxY - 26, width: 26, height: 26)
+            return corner.contains(local) ? nil : super.hitTest(point)
+        }
+
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
         override func mouseDown(with event: NSEvent) {
@@ -95,7 +102,7 @@ struct DepotItemDragSource: NSViewRepresentable {
             menu.addItem(Self.entry("Copier le chemin") { [controller] in controller?.copyPaths(targets) })
             menu.addItem(.separator())
             menu.addItem(Self.entry(targets.count > 1 ? "Retirer \(targets.count) éléments" : "Retirer") { [controller] in
-                controller?.remove(targets)
+                targets.count == 1 ? controller?.removeWithUndo(targets[0]) : controller?.remove(targets)
             })
             return menu
         }

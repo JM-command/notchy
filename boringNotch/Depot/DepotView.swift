@@ -27,6 +27,7 @@ struct DepotView: View {
                     HStack(spacing: 8) {
                         ForEach(controller.items) { item in
                             DepotCard(item: item, controller: controller)
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                     }
                     .padding(.horizontal, 4)
@@ -37,6 +38,13 @@ struct DepotView: View {
             if controller.isOverLimit {
                 Text("Le dépôt dépasse 2 Go (\(Self.sizeText(controller.totalSize))). Retire des éléments ou réduis la durée de conservation.")
                     .font(.caption).foregroundStyle(.orange).lineLimit(2)
+            }
+            if controller.pendingRemoval != nil {
+                HStack(spacing: 8) {
+                    Text("Élément retiré").font(.caption).foregroundStyle(.secondary)
+                    Button("Annuler") { controller.undoRemoval() }
+                        .buttonStyle(.plain).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                }
             }
             if let error = controller.lastError {
                 Text(error).font(.caption).foregroundStyle(.red).lineLimit(1)
@@ -99,6 +107,7 @@ struct DepotView: View {
 private struct DepotCard: View {
     let item: DepotItem
     @ObservedObject var controller: DepotController
+    @State private var hovering = false
 
     var body: some View {
         let selected = controller.selection.contains(item.id)
@@ -119,6 +128,25 @@ private struct DepotCard: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(selected ? 0.18 : 0.07)))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.accentColor.opacity(selected ? 0.9 : 0), lineWidth: 1.5))
         .overlay { DepotItemDragSource(item: item, controller: controller) }
+        .overlay(alignment: .topTrailing) {
+            Button {
+                withAnimation(.smooth(duration: 0.25)) { controller.removeWithUndo(item) }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(Circle().fill(Color.black.opacity(0.75)))
+                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.5))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(hovering ? 1 : 0)
+            .accessibilityLabel("Retirer du Dépôt")
+            .help("Retirer du Dépôt")
+        }
+        .onHover { hovering = $0 }
         .help(item.fileName)
         .task { await controller.loadThumbnail(for: item) }
     }

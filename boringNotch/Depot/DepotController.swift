@@ -31,6 +31,9 @@ final class DepotController: ObservableObject {
     private var purgeTimer: Timer?
     private var retentionObserver: AnyCancellable?
     private var started = false
+    /// Élément retiré mais récupérable pendant 5 s : masqué, supprimé du disque ensuite.
+    @Published private(set) var pendingRemoval: DepotItem?
+    private var removalTask: Task<Void, Never>?
 
     init(store: DepotStore = DepotStore(root: DepotController.storeRoot())) {
         self.store = store
@@ -66,6 +69,7 @@ final class DepotController: ObservableObject {
 
     func stop() {
         started = false
+        finalizeRemoval()
         purgeTimer?.invalidate()
         purgeTimer = nil
         retentionObserver = nil
@@ -79,7 +83,7 @@ final class DepotController: ObservableObject {
     }
 
     private func publish() {
-        items = store.items
+        items = store.items.filter { $0.id != pendingRemoval?.id }
         let ids = Set(items.map(\.id))
         selection.formIntersection(ids)
         thumbnails = thumbnails.filter { ids.contains($0.key) }
@@ -141,7 +145,37 @@ final class DepotController: ObservableObject {
         publish()
     }
 
+    /// Retire une seule copie (jamais l'original), annulable pendant 5 s.
+    func removeWithUndo(_ item: DepotItem) {
+        finalizeRemoval()
+        pendingRemoval = item
+        selection.remove(item.id)
+        publish()
+        removalTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            self?.finalizeRemoval()
+        }
+    }
+
+    func undoRemoval() {
+        removalTask?.cancel()
+        removalTask = nil
+        pendingRemoval = nil
+        publish()
+    }
+
+    private func finalizeRemoval() {
+        removalTask?.cancel()
+        removalTask = nil
+        guard let item = pendingRemoval else { return }
+        pendingRemoval = nil
+        store.remove(item.id)
+        publish()
+    }
+
     func clearAll() {
+        finalizeRemoval()
         store.clear()
         publish()
     }
