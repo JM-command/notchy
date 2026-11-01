@@ -38,6 +38,9 @@ extension Defaults.Keys {
     static let moduleUsage = Key<Bool>("moduleUsage", default: true)
     static let moduleDepot = Key<Bool>("moduleDepot", default: true)
     static let depotRetentionDays = Key<Int>("depotRetentionDays", default: 7)
+    static let moduleCapture = Key<Bool>("moduleCapture", default: true)
+    /// Réglages de capture (format, dossier), JSON de `CaptureSettings`.
+    static let captureSettingsData = Key<Data?>("captureSettingsData", default: nil)
     static let moduleChat = Key<Bool>("moduleChat", default: true)
     static let moduleScreenTools = Key<Bool>("moduleScreenTools", default: true)
     /// Réglages des outils d'écran, JSON de `ScreenToolsSettings`.

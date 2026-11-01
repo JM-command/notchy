@@ -18,7 +18,8 @@ struct TabModel: Identifiable {
 let allTabs = [
     TabModel(label: "Sessions", icon: "terminal.fill", view: .sessions),
     TabModel(label: "Usage", icon: "gauge.with.dots.needle.50percent", view: .usage),
-    TabModel(label: "Dépôt", icon: "tray.full.fill", view: .depot)
+    TabModel(label: "Dépôt", icon: "tray.full.fill", view: .depot),
+    TabModel(label: "Capture", icon: "viewfinder", view: .capture)
 ]
 
 /// Onglets des modules actifs.
@@ -28,6 +29,7 @@ let allTabs = [
         case .sessions: return Defaults[.moduleSessions]
         case .usage: return Defaults[.moduleUsage]
         case .depot: return Defaults[.moduleDepot]
+        case .capture: return Defaults[.moduleCapture]
         }
     }
 }

@@ -15,5 +15,7 @@ extension KeyboardShortcuts.Name {
     static let screenZoom = Self("screenZoom", default: .init(.z, modifiers: [.control, .option]))
     static let screenDraw = Self("screenDraw", default: .init(.d, modifiers: [.control, .option]))
     static let screenHighlight = Self("screenHighlight", default: .init(.h, modifiers: [.control, .option]))
+    static let captureArea = Self("captureArea", default: .init(.four, modifiers: [.control, .option]))
+    static let captureText = Self("captureText", default: .init(.five, modifiers: [.control, .option]))
     static let screenDeactivate = Self("screenDeactivate", default: .init(.x, modifiers: [.control, .option]))
 }

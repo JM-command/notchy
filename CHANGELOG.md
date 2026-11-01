@@ -2,6 +2,18 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.8.0] - 2026-11-01 04:55
+
+### Phase 14 : Module Capture (capture de zone et OCR)
+
+- **Ajouté**: Module Capture : raccourci global Ctrl+Option+4 (réglable) ouvre un overlay de sélection plein écran sur chaque écran, Échap annule
+- **Ajouté**: Capture ScreenCaptureKit de la zone choisie, fenêtres de Notchy exclues, image copiée dans le presse-papiers par défaut
+- **Ajouté**: Lecture du texte (OCR Vision) par Ctrl+Option+5 ou bouton Texte, avec délai maximal et repli rapide pour éviter les blocages, texte copié dans le presse-papiers
+- **Ajouté**: Onglet Capture dans la notch : miniature, texte reconnu, actions Copier, Enregistrer, Dépôt, glisser vers l'extérieur, six dernières captures
+- **Ajouté**: Page Réglages Capture : raccourcis, format PNG ou JPEG (qualité), dossier de sortie (~/Pictures/Notchy par défaut)
+- **Ajouté**: Package local NotchyCapture (CaptureCore pur, CaptureKit AppKit/Vision), 12 tests
+- **Ajouté**: Crédit macshot (GPLv3, sw33tLie) dans le code ; Upload, traduction, Sparkle et éditeur non repris
+
 ## [0.7.0] - 2026-11-01 04:35
 
 ### Phase 12 : Dépôt de fichiers temporaire

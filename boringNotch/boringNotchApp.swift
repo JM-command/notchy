@@ -85,6 +85,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             DepotController.shared.stop()
         }
         let tabsOn = enabledTabs().map(\.view)
+        CaptureModule.shared.onResult = { [weak self] in self?.openNotchForCapture() }
+        if Defaults[.moduleCapture] { CaptureModule.shared.start() } else { CaptureModule.shared.stop() }
         if let first = tabsOn.first, !tabsOn.contains(coordinator.currentView) { coordinator.currentView = first }
     }
 
@@ -131,6 +133,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         center.addObserver(forName: .init("ch.irixia.notchy.debug.describe"), object: nil, queue: .main) { [weak self] _ in
+        // Capture de test : fabrique une image avec du texte, passe par le vrai pipeline (fichier, OCR, notch).
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.captureDemo"), object: nil, queue: .main) { note in
+            let mode = note.userInfo?["mode"] as? String ?? "image"
+            let text = note.userInfo?["text"] as? String ?? "Bonjour Notchy\nCapture et OCR 2026"
+            Task { @MainActor in
+                if let image = CaptureModule.demoImage(text: text) {
+                    await CaptureModule.shared.ingest(image, mode: mode == "text" ? .text : .image)
+                }
+            }
+        }
             Task { @MainActor in
                 let lines = (self?.window.map { [$0] } ?? []).map { "notch window=\($0.windowNumber) sharingType=\($0.sharingType == .none ? "none" : $0.sharingType == .readOnly ? "readOnly" : "readWrite") hideDefault=\(Defaults[.hideFromScreenRecording]) visible=\($0.isVisible) frame=\(NSStringFromRect($0.frame))" }
                 try? ((lines + [ScreenToolsModule.shared.controller.describe(), "recording=\(RecordingMode.shared.isOn)"]).joined(separator: "\n")).write(toFile: "/tmp/notchy-describe.txt", atomically: true, encoding: .utf8)
@@ -189,6 +201,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Un contenu glissé entre dans la zone de la notch : elle s'ouvre sur l'onglet Dépôt.
+    /// Une capture est prête : la notch s'ouvre sur l'onglet Capture (écran principal en multi-écrans).
+    @MainActor
+    func openNotchForCapture() {
+        guard !RecordingMode.shared.isOn else { return }
+        coordinator.currentView = .capture
+        let targets: [BoringViewModel]
+        if Defaults[.showOnAllDisplays] {
+            let main = NSScreen.main?.displayUUID.flatMap { viewModels[$0] }
+            targets = main.map { [$0] } ?? Array(viewModels.values)
+        } else {
+            targets = [vm]
+        }
+        for target in targets where target.notchState == .closed {
+            withAnimation(.interactiveSpring(response: 0.38, dampingFraction: 0.8)) { target.open() }
+        }
+    }
+
     @MainActor
     func openNotchForDrag(on screen: NSScreen) {
         guard !RecordingMode.shared.isOn, let uuid = screen.displayUUID else { return }
@@ -339,7 +368,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()
-        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, options: [])
+        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, .moduleCapture, options: [])
             .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }
             .store(in: &moduleObservers)
 

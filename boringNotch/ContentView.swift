@@ -222,6 +222,8 @@ struct ContentView: View {
                             UsageView()
                         case .depot:
                             DepotView()
+                        case .capture:
+                            CaptureView()
                         }
                     }
                 }
