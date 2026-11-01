@@ -112,28 +112,34 @@ func glass(_ c: CGContext, _ p: CGPath, _ top: UInt32, _ bot: UInt32, y0: CGFloa
     bevel(c, p, w: 10, hi: 0.7, lo: 0.3) }
 
 // 1 : poche de cartes
-func card(_ c: CGContext, _ ctr: CGPoint, _ ang: CGFloat, _ top: UInt32, _ bot: UInt32, glyph: Int, at g: CGPoint) {
-    c.saveGState(); c.translateBy(x: ctr.x, y: ctr.y); c.rotate(by: ang)
-    let r = CGRect(x: -130, y: -190, width: 260, height: 380)
-    glass(c, CGPath(roundedRect: r, cornerWidth: 40, cornerHeight: 40, transform: nil), top, bot, y0: 190, y1: -190)
-    c.restoreGState()
-    // glyphe droit, aucune rotation
-    c.saveGState(); c.translateBy(x: g.x, y: g.y)
-    c.setStrokeColor(rgb(0xFFFFFF, 0.9)); c.setFillColor(rgb(0xFFFFFF, 0.9)); c.setLineWidth(16); c.setLineCap(.round); c.setLineJoin(.round)
+// glyphe centré sur la partie visible de sa carte (mesuré avec --measure), dans le repère de la carte
+let cardW: CGFloat = 260, cardH: CGFloat = 380
+struct CardSpec { let ctr: CGPoint; let ang: CGFloat; let top: UInt32; let bot: UInt32; let glyph: Int; let g: CGPoint }
+var cards: [CardSpec] = [
+    CardSpec(ctr: P(330, 380), ang: 0.20, top: 0xFFB09A, bot: 0xF0503F, glyph: 0, g: P(-19, -14.5)),
+    CardSpec(ctr: P(694, 380), ang: -0.20, top: 0xFFE58A, bot: 0xF2A71B, glyph: 2, g: P(19.5, -14.5)),
+    CardSpec(ctr: P(512, 340), ang: 0, top: 0x9BF6DC, bot: 0x15B592, glyph: 1, g: P(0, -11.8))]
+let cardRect = CGRect(x: -cardW/2, y: -cardH/2, width: cardW, height: cardH)
+func cardPath() -> CGPath { CGPath(roundedRect: cardRect, cornerWidth: 40, cornerHeight: 40, transform: nil) }
+func drawGlyph(_ c: CGContext, _ glyph: Int, alpha: CGFloat = 0.9) {
+    c.setStrokeColor(rgb(0xFFFFFF, alpha)); c.setFillColor(rgb(0xFFFFFF, alpha)); c.setLineWidth(16); c.setLineCap(.round); c.setLineJoin(.round)
     switch glyph {
     case 0: for (sx,sy) in [(-1.0,1.0),(1.0,1.0),(-1.0,-1.0),(1.0,-1.0)] { let x = CGFloat(sx)*52, y = CGFloat(sy)*52
         c.move(to: P(x - CGFloat(sx)*30, y)); c.addLine(to: P(x, y)); c.addLine(to: P(x, y - CGFloat(sy)*30)); c.strokePath() }
     case 1: c.addRect(CGRect(x: -48, y: -60, width: 96, height: 120)); c.strokePath(); c.move(to: P(-22,15)); c.addLine(to: P(22,15)); c.move(to: P(-22,-15)); c.addLine(to: P(22,-15)); c.strokePath()
-    default: c.move(to: P(-34,52)); c.addLine(to: P(-34,-52)); c.addLine(to: P(46,0)); c.closePath(); c.fillPath() }
+    default: c.move(to: P(-34,52)); c.addLine(to: P(-34,-52)); c.addLine(to: P(46,0)); c.closePath(); c.fillPath() } }
+func card(_ c: CGContext, _ k: CardSpec) {
+    c.saveGState(); c.translateBy(x: k.ctr.x, y: k.ctr.y); c.rotate(by: k.ang)
+    glass(c, cardPath(), k.top, k.bot, y0: cardH/2, y1: -cardH/2)
+    c.saveGState(); c.translateBy(x: k.g.x, y: k.g.y); drawGlyph(c, k.glyph); c.restoreGState()
     c.restoreGState() }
+let iconNotch = notch(w: 660, h: 420, r: 190, fl: 44)
 func i1(_ c: CGContext, content: (CGContext) -> Void, glowCol: UInt32) { base5(c, { c in
     lin(c, [0x9A86FF, 0x5559E8, 0x2A2D9A], from: P(300,T), to: P(700,body.minY))
     rad(c, 0xBFE6FF, 0.4, at: P(300,780), r: 420); rad(c, 0xFF9AD5, 0.3, at: P(800,170), r: 380)
     lighting(c)
-    card(c, P(330, 380), 0.20, 0xFFB09A, 0xF0503F, glyph: 0, at: P(285, 347))
-    card(c, P(694, 380), -0.20, 0xFFE58A, 0xF2A71B, glyph: 2, at: P(745, 347))
-    card(c, P(512, 340), 0.0, 0x9BF6DC, 0x15B592, glyph: 1, at: P(512, 327))
-    let n = notch(w: 660, h: 420, r: 190, fl: 44)
+    for k in cards { card(c, k) }
+    let n = iconNotch
     glossBlack(c, n, y0: T, y1: T-420, rim: 0x7C8CFF)
     // lèvre de poche : fente lumineuse sous l'encoche
     c.saveGState(); c.addPath(n); c.clip(); c.translateBy(x: 0, y: 10); c.addPath(n); c.setStrokeColor(rgb(0xFFFFFF,0.18)); c.setLineWidth(8); c.strokePath(); c.restoreGState()
@@ -161,7 +167,85 @@ func render(size: Int) -> Data {
     return rep.representation(using: .png, properties: [:])!
 }
 
+// --measure : centroïde de la partie visible de chaque carte vs centroïde du glyphe (px, repère monde)
+func maskCentroid(_ draw: (CGContext) -> Void) -> CGPoint {
+    let n = 1024
+    let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    c.setFillColor(gray: 0, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: n, height: n)); draw(c)
+    let d = c.data!.assumingMemoryBound(to: UInt8.self)
+    var sx = 0.0, sy = 0.0, sw = 0.0
+    for y in 0..<n { for x in 0..<n { let w = Double(d[(n-1-y)*n + x]); if w > 0 { sx += w*(Double(x)+0.5); sy += w*(Double(y)+0.5); sw += w } } }
+    return CGPoint(x: sx/sw, y: sy/sw) }
+func measure() {
+    for (i, k) in cards.enumerated() {
+        let place = { (c: CGContext) in c.translateBy(x: k.ctr.x, y: k.ctr.y); c.rotate(by: k.ang) }
+        let vis = maskCentroid { c in
+            c.saveGState(); place(c); c.addPath(cardPath()); c.setFillColor(gray: 1, alpha: 1); c.fillPath(); c.restoreGState()
+            c.addPath(iconNotch); c.setFillColor(gray: 0, alpha: 1); c.fillPath()
+            if i < 2 { let m = cards[2]; c.saveGState(); c.translateBy(x: m.ctr.x, y: m.ctr.y); c.addPath(cardPath()); c.fillPath(); c.restoreGState() } }
+        func ink(_ g: CGPoint) -> CGPoint { maskCentroid { c in c.saveGState(); place(c); c.translateBy(x: g.x, y: g.y); drawGlyph(c, k.glyph, alpha: 1); c.restoreGState() } }
+        let i0 = ink(.zero), dx = vis.x - i0.x, dy = vis.y - i0.y
+        let a = -k.ang   // monde -> repère carte
+        let g = P(dx*cos(a) - dy*sin(a), dx*sin(a) + dy*cos(a))
+        let i1 = ink(k.g)   // glyphe tel que codé dans `cards`
+        print("carte \(i) idéal g = P(\(String(format: "%.1f", g.x)), \(String(format: "%.1f", g.y)))  visible=(\(String(format: "%.1f", vis.x)), \(String(format: "%.1f", vis.y)))  glyphe=(\(String(format: "%.1f", i1.x)), \(String(format: "%.1f", i1.y)))  écart=(\(String(format: "%.2f", i1.x-vis.x)), \(String(format: "%.2f", i1.y-vis.y))) px")
+    } }
+
+// --variant N sortie.png : glyphes latéraux centrés sur la boîte englobante de la zone visible, dans le repère de la carte,
+// puis décalés de N px vers l'intérieur (axe x de la carte). N'écrit que le master.
+func bboxCentre(_ draw: (CGContext) -> Void) -> CGPoint {
+    let n = 1024
+    let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+    c.setFillColor(gray: 0, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: n, height: n)); c.translateBy(x: 512, y: 512); draw(c)
+    let d = c.data!.assumingMemoryBound(to: UInt8.self)
+    var x0 = n, x1 = -1, y0 = n, y1 = -1
+    for y in 0..<n { for x in 0..<n where d[(n-1-y)*n + x] > 127 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+    if ProcessInfo.processInfo.environment["DBG"] != nil { print("bbox x \(x0-512)...\(x1-512) y \(y0-512)...\(y1-512)") }
+    return P(CGFloat(x0 + x1 + 1)/2 - 512, CGFloat(y0 + y1 + 1)/2 - 512) }
+func variant(inward: CGFloat) {
+    var out = cards
+    for i in 0..<2 {
+        let k = cards[i]
+        let vis = bboxCentre { c in
+            c.saveGState(); c.addPath(cardPath()); c.setFillColor(gray: 1, alpha: 1); c.fillPath(); c.restoreGState()
+            c.saveGState(); c.rotate(by: -k.ang); c.translateBy(x: -k.ctr.x, y: -k.ctr.y)
+            c.addPath(iconNotch); c.setFillColor(gray: 0, alpha: 1); c.fillPath()
+            let m = cards[2]; c.translateBy(x: m.ctr.x, y: m.ctr.y); c.addPath(cardPath()); c.fillPath(); c.restoreGState() }
+        let ink = bboxCentre { c in c.setStrokeColor(gray: 1, alpha: 1); c.setFillColor(gray: 1, alpha: 1); drawGlyph(c, k.glyph) }
+        let sign: CGFloat = i == 0 ? 1 : -1
+        let g = P(vis.x - ink.x + sign*inward, vis.y - ink.y)
+        print("carte \(i) boîte visible=(\(String(format: "%.1f", vis.x)), \(String(format: "%.1f", vis.y))) glyphe=(\(String(format: "%.1f", ink.x)), \(String(format: "%.1f", ink.y))) g=P(\(String(format: "%.1f", g.x)), \(String(format: "%.1f", g.y))) (+\(Int(inward)) vers l'intérieur)")
+        out[i] = CardSpec(ctr: k.ctr, ang: k.ang, top: k.top, bot: k.bot, glyph: k.glyph, g: g) }
+    cards = out }
+
+// --group N sortie.png : cartes de côté en miroir exact. Chaque carte est un groupe (rectangle + glyphe en coordonnées locales
+// (lx, ly) depuis le centre du rectangle), tourné d'un bloc. Glyphe gauche à lx = -(11+N), droit à +(11+N), triangle +6 vers la pointe.
+func group(out N: CGFloat) {
+    let k0 = cards[0]
+    // ly : milieu vertical de la zone visible sous la notch, dans la colonne centrale du glyphe
+    let lxL = -(11 + N)
+    let strip = bboxYCentre(k0, x0: lxL - 8, x1: lxL + 8)
+    var out = cards
+    for i in 0..<2 {
+        let k = cards[i]
+        let ink = bboxCentre { c in c.setStrokeColor(gray: 1, alpha: 1); c.setFillColor(gray: 1, alpha: 1); drawGlyph(c, k.glyph) }
+        let lx = i == 0 ? lxL : -lxL, optical: CGFloat = k.glyph == 2 ? 6 : 0
+        let g = P(lx + optical - ink.x, strip - ink.y)
+        print("carte \(i == 0 ? "gauche" : "droite") (lx, ly) = (\(String(format: "%.1f", lx + optical)), \(String(format: "%.1f", strip))) g=P(\(String(format: "%.1f", g.x)), \(String(format: "%.1f", g.y)))")
+        out[i] = CardSpec(ctr: k.ctr, ang: k.ang, top: k.top, bot: k.bot, glyph: k.glyph, g: g) }
+    cards = out }
+func bboxYCentre(_ k: CardSpec, x0: CGFloat, x1: CGFloat) -> CGFloat {
+    bboxCentre { c in
+        c.saveGState(); c.clip(to: CGRect(x: x0, y: -512, width: x1 - x0, height: 1024))
+        c.addPath(cardPath()); c.setFillColor(gray: 1, alpha: 1); c.fillPath()
+        c.rotate(by: -k.ang); c.translateBy(x: -k.ctr.x, y: -k.ctr.y)
+        c.addPath(iconNotch); c.setFillColor(gray: 0, alpha: 1); c.fillPath()
+        let m = cards[2]; c.translateBy(x: m.ctr.x, y: m.ctr.y); c.addPath(cardPath()); c.fillPath(); c.restoreGState() }.y }
+
 let args = CommandLine.arguments
+if let i = args.firstIndex(of: "--group") { group(out: CGFloat(Double(args[i + 1])!)); try! render(size: 1024).write(to: URL(fileURLWithPath: args[i + 2])); exit(0) }
+if let i = args.firstIndex(of: "--variant") { variant(inward: CGFloat(Double(args[i + 1])!)); try! render(size: 1024).write(to: URL(fileURLWithPath: args[i + 2])); exit(0) }
+if args.contains("--measure") { measure(); exit(0) }
 if let i = args.firstIndex(of: "--master") {
     try! render(size: 1024).write(to: URL(fileURLWithPath: args[i + 1]))
     exit(0)

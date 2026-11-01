@@ -2,11 +2,20 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.2] - 2026-11-01 05:33
+
+### Phase 19 : Icône finale
+
+- **Modifié**: Icône : chaque carte est un groupe (rectangle + glyphe) incliné d'un bloc de 0,20 rad, le glyphe garde donc les bords parallèles à ceux de sa carte
+- **Modifié**: Cartes de côté en miroir exact, glyphes en coordonnées locales explicites, triangle avec léger décalage optique vers sa pointe
+- **Modifié**: Script make-icon.swift : cartes décrites comme données, modes --measure et --group pour mesurer le centrage
+- **Modifié**: Version 0.11.2 (build 1102)
+
 ## [0.11.1] - 2026-11-01 05:19
 
 ### Phase 18 : Nouvelle icône
 
-- **Modifié**: Nouvelle icône : notch noire en relief avec anneau de quota et point de statut, trois cartes (capture, fichier, vidéo) qui dépassent, glyphes droits
+- **Modifié**: Nouvelle icône : notch noire en relief avec anneau de quota et point de statut, trois cartes (capture, fichier, vidéo) qui dépassent (remplacé en 0.11.2 pour les glyphes)
 - **Modifié**: Script make-icon.swift réécrit pour générer cette icône (toutes les tailles de l'AppIconSet)
 - **Modifié**: Version 0.11.1 (build 1101)
 
