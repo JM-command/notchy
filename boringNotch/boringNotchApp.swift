@@ -131,6 +131,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         cleanupWindows()
     }
 
+    /// Après un clic sur une session : la notch laisse la place au terminal.
+    @MainActor
+    func closeAllNotches() {
+        for target in [vm] + Array(viewModels.values) where target.notchState == .open {
+            target.close()
+        }
+    }
+
     /// Une permission attend une réponse : ouvre la notch sur l'onglet Sessions (écran principal en multi-écrans).
     @MainActor
     func openNotchForPermission() {
@@ -267,6 +275,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
+        SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()
         Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, options: [])
             .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }

@@ -2,6 +2,15 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.5] - 2026-11-01 05:50
+
+### Phase 11 : Clic sur une session
+
+- **Ajouté**: Clic sur une session Claude ou Codex : active l'app hôte (Terminal, iTerm2, VS Code, Cursor, Conductor...) en remontant les parents du process
+- **Ajouté**: Sélection de l'onglet exact par TTY pour Terminal et iTerm2 (AppleScript, refus de permission toléré)
+- **Ajouté**: Repli sur le dossier du projet ouvert dans Terminal, et fermeture de la notch après le clic
+- **Modifié**: Carte de session avec survol et curseur main
+
 ## [0.6.4] - 2026-11-01 05:30
 
 ### Phase 10 : Contraste des boutons de la carte question

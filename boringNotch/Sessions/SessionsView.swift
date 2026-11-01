@@ -43,6 +43,7 @@ struct SessionsView: View {
 private struct SessionRow: View {
     let session: Session
     let flashing: Bool
+    @State private var hovering = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -65,8 +66,15 @@ private struct SessionRow: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(flashing ? 0.18 : 0.07)))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(flashing ? 0.18 : (hovering ? 0.13 : 0.07))))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.green.opacity(flashing ? 0.8 : 0), lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .onHover { inside in
+            hovering = inside
+            if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+        }
+        .onTapGesture { SessionsController.shared.focus(session) }
+        .help("Ouvrir le terminal de cette session")
     }
 
     static func color(_ state: SessionState) -> Color {

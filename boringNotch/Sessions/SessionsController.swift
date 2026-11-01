@@ -27,6 +27,8 @@ final class SessionsController: ObservableObject {
 
     /// Appelé quand une permission arrive : l'AppDelegate ouvre la notch.
     var onPermissionRequested: (() -> Void)?
+    /// Appelé après un clic réussi sur une session : l'AppDelegate ferme la notch.
+    var onSessionFocused: (() -> Void)?
 
     private let store = SessionStore()
     private var server: HookSocketServer?
@@ -74,6 +76,11 @@ final class SessionsController: ObservableObject {
 
     /// Une permission ou une question attend l'utilisateur : la notch ne se ferme pas à la sortie du pointeur.
     var hasPendingInteraction: Bool { !pending.isEmpty || !questions.isEmpty }
+
+    /// Clic sur une session : active son terminal ou son app, puis ferme la notch.
+    func focus(_ session: Session) {
+        if SessionFocus.focus(session) { onSessionFocused?() }
+    }
 
     func session(id: String) -> Session? { sessions.first { $0.id == id } }
 
