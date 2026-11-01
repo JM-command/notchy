@@ -1,0 +1,28 @@
+---
+title: Confidentialité
+description: Ce que Notchy lit, ce qu'il écrit, ce qui sort de ton Mac.
+icon: FileText
+---
+
+Notchy n'a pas de compte, pas d'analytics et pas de serveur à lui.
+
+## Ce qu'il lit
+
+- `~/.claude` et `~/.codex` pour suivre tes sessions et tes hooks.
+- Les quotas de Claude et Codex, via le CLI d'Agent Burn embarqué et les services de ces fournisseurs.
+- Le CPU, la mémoire et les processus, pour le chat et le moniteur.
+
+## Ce qu'il écrit
+
+- Les hooks dans `settings.json` et `hooks.json`, après ta confirmation, avec une sauvegarde.
+- Le Dépôt dans `~/Library/Application Support/Notchy/Depot/` (des copies).
+- Les captures et enregistrements dans `~/Movies/Notchy` et le presse-papiers.
+- Un relevé d'usage par minute, en local.
+
+## Ce qui sort de ton Mac
+
+Seulement les appels que font déjà Claude et Codex pour lire tes quotas. Notchy n'envoie ni capture, ni fichier, ni session à un tiers.
+
+## Sandbox
+
+L'app tourne sans sandbox, parce qu'elle doit lire `~/.claude`, lancer le CLI embarqué et ouvrir des sockets locaux. Le code est ouvert : tu peux le vérifier.
