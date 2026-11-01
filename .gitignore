@@ -70,3 +70,4 @@ build/
 DerivedData/
 build-release/
 build-*/
+dist/
