@@ -23,6 +23,8 @@ Toutes les modifications notables de Notchy sont documentées ici.
 - **Corrigé**: Largeur de la notch ouverte bornée à 640 pt, l'onglet Usage ne la fait plus déborder ni se décentrer
 - **Corrigé**: Barre fermée élargie (zones latérales 38 pt), chat centré verticalement sans rognage, point vert dégagé
 - **Modifié**: Libellé de l'onglet Sessions vide : « 0 session » (neutre, sans mention de Claude)
+- **Corrigé**: Hauteur de la notch ouverte comptant aussi les cartes de question (plafond 340 pt, défilement au-delà)
+- **Modifié**: Zone du chat de la barre fermée portée à 16 pt
 
 ## [0.3.1] - 2026-11-01 03:45
 

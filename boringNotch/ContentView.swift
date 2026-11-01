@@ -115,6 +115,7 @@ struct ContentView: View {
                     .onAppear { CatController.shared.setClosed(vm.notchState == .closed, notch: vm) }
                     .onDisappear { CatController.shared.setClosed(false, notch: vm) }
                     .onChange(of: sessions.pending.count) { _, _ in vm.refreshOpenHeight() }
+                    .onChange(of: sessions.questions.count) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: sessions.sessions.count) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: coordinator.currentView) { _, _ in vm.refreshOpenHeight() }
                     .onChange(of: vm.notchState) { _, newState in
@@ -166,7 +167,7 @@ struct ContentView: View {
                     HStack(spacing: 0) {
                         Group {
                             if chatEnabled {
-                                CatView(animator: CatController.shared.animator, height: 14)
+                                CatView(animator: CatController.shared.animator, height: 16)
                                     .padding(.leading, 8)
                                     .overlay(alignment: .leading) {
                                         if sessionsEnabled && sessions.flashSessionId != nil {

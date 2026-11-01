@@ -7,6 +7,7 @@
 
 import Defaults
 import Foundation
+import SessionCore
 import SwiftUI
 
 let downloadSneakSize: CGSize = .init(width: 65, height: 1)
@@ -18,13 +19,23 @@ let openNotchSize: CGSize = .init(width: 640, height: 190)
 let maxOpenNotchHeight: CGFloat = 340
 let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchHeight + shadowPadding)
 
-/// Hauteur de la notch ouverte : s'adapte au nombre de cartes de l'onglet Sessions (permissions + sessions).
+/// Hauteur estimée d'une carte de question : en-tête + boutons, puis question et options de chaque item.
+@MainActor private func questionCardHeight(_ question: PendingQuestion) -> CGFloat {
+    let items = question.questions.reduce(CGFloat(0)) { total, item in
+        let options = item.options.reduce(CGFloat(0)) { $0 + (($1.description?.isEmpty == false) ? 40 : 28) + 4 }
+        return total + 24 + options + 8
+    }
+    return 90 + items
+}
+
+/// Hauteur de la notch ouverte : s'adapte aux cartes de l'onglet Sessions (questions, permissions, sessions).
 @MainActor func desiredOpenNotchHeight(for view: NotchViews) -> CGFloat {
     guard view == .sessions else { return openNotchSize.height }
     let controller = SessionsController.shared
-    let cards = controller.pending.count + controller.sessions.count
+    let cards = controller.questions.count + controller.pending.count + controller.sessions.count
     guard cards > 0 else { return openNotchSize.height }
-    let rows = CGFloat(controller.pending.count) * 108 + CGFloat(controller.sessions.count) * 58
+    let rows = controller.questions.reduce(CGFloat(0)) { $0 + questionCardHeight($1) }
+        + CGFloat(controller.pending.count) * 108 + CGFloat(controller.sessions.count) * 58
     let chrome: CGFloat = 70 // en-tête + marges
     let content = chrome + rows + CGFloat(cards - 1) * 8
     return min(max(openNotchSize.height, content), maxOpenNotchHeight)
