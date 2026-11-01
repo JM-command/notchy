@@ -21,7 +21,7 @@ echo "==> Build Release (arm64, signature ad hoc)"
   CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual build -quiet
 APP="$DD/Build/Products/Release/$APP_NAME.app"
 [ -d "$APP" ] || { echo "App introuvable : $APP"; exit 1; }
-codesign --force --deep --sign - "$APP"
+codesign --force --deep --sign - --preserve-metadata=entitlements "$APP"
 
 echo "==> Fond et icône de volume"
 mkdir -p "$WORK/bg" "$WORK/icon.iconset" "$DIST"

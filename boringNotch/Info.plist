@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSScreenCaptureDescription</key>
+	<string>Notchy utilise la capture d'écran pour ses outils d'écran (spotlight, zoom, dessin) et la capture de zone.</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict/>
