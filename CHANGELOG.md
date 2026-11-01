@@ -2,6 +2,15 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.3] - 2026-11-01 05:48
+
+### Phase 20 : Raccourcis en Option+lettre
+
+- **Modifié**: Tous les raccourcis globaux par défaut passent de Ctrl+Option+X à Option+lettre : spotlight S, zoom Z, dessin D, curseur H, tout couper X, mode enregistrement R, capture de zone C, OCR O, capture défilante L, enregistreur V, GIF G
+- **Ajouté**: Migration unique des anciens défauts Ctrl+Option déjà enregistrés par KeyboardShortcuts, les raccourcis personnalisés par l'utilisateur sont conservés
+- **Modifié**: Défauts du package ScreenTools alignés, nouveau test des défauts en Option+lettre
+- **Modifié**: Version 0.11.3 (build 1103)
+
 ## [0.11.2] - 2026-11-01 05:33
 
 ### Phase 19 : Icône finale

@@ -369,6 +369,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        migrateShortcutsToOptionLetters()
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()

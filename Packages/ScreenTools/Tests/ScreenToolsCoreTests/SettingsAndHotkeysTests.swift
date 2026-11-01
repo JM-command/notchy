@@ -42,6 +42,11 @@ final class SettingsAndHotkeysTests: XCTestCase {
         XCTAssertTrue(h.invalidActions().isEmpty)
     }
 
+    func testDefaultHotkeysAreOptionPlusLetter() {
+        for (_, s) in HotkeyConfig.default.bindings { XCTAssertEqual(s.modifiers, Shortcut.option) }
+        XCTAssertEqual(HotkeyConfig.default.bindings[.toggleSpotlight]?.displayString, "⌥S")
+    }
+
     func testConflictDetection() {
         var h = HotkeyConfig.default
         h.bindings[.toggleDraw] = h.bindings[.toggleZoom]

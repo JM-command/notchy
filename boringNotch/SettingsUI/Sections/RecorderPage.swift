@@ -25,7 +25,7 @@ struct RecorderPage: View {
             Section("Raccourci") {
                 KeyboardShortcuts.Recorder("Démarrer / arrêter", name: .recorderToggle)
                 KeyboardShortcuts.Recorder("Enregistrer en GIF", name: .recorderGifToggle)
-                HelpText("Distinct du Mode enregistrement (Ctrl+Option+R) qui masque la notch. Le raccourci GIF enregistre, convertit, puis met le MP4 temporaire à la corbeille.")
+                HelpText("Distinct du Mode enregistrement (Option+R) qui masque la notch. Le raccourci GIF enregistre, convertit, puis met le MP4 temporaire à la corbeille.")
             }
             Section("Bulle caméra") {
                 Toggle("Afficher la bulle caméra", isOn: $module.settings.cameraEnabled)

@@ -39,13 +39,13 @@ public struct HotkeyConfig: Codable, Equatable, Sendable {
     public var bindings: [ScreenToolAction: Shortcut]
     public init(bindings: [ScreenToolAction: Shortcut]) { self.bindings = bindings }
 
-    /// Ctrl+Option + S (spotlight), Z (zoom), D (dessin), H (curseur), X (tout désactiver).
+    /// Option + S (spotlight), Z (zoom), D (dessin), H (curseur), X (tout désactiver).
     public static let `default` = HotkeyConfig(bindings: [
-        .toggleSpotlight: Shortcut(keyCode: 1, modifiers: Shortcut.control | Shortcut.option),
-        .toggleZoom: Shortcut(keyCode: 6, modifiers: Shortcut.control | Shortcut.option),
-        .toggleDraw: Shortcut(keyCode: 2, modifiers: Shortcut.control | Shortcut.option),
-        .toggleHighlight: Shortcut(keyCode: 4, modifiers: Shortcut.control | Shortcut.option),
-        .deactivate: Shortcut(keyCode: 7, modifiers: Shortcut.control | Shortcut.option),
+        .toggleSpotlight: Shortcut(keyCode: 1, modifiers: Shortcut.option),
+        .toggleZoom: Shortcut(keyCode: 6, modifiers: Shortcut.option),
+        .toggleDraw: Shortcut(keyCode: 2, modifiers: Shortcut.option),
+        .toggleHighlight: Shortcut(keyCode: 4, modifiers: Shortcut.option),
+        .deactivate: Shortcut(keyCode: 7, modifiers: Shortcut.option),
     ])
 
     /// Paires d'actions qui partagent le même raccourci.
