@@ -24,7 +24,8 @@ struct RecorderPage: View {
             }
             Section("Raccourci") {
                 KeyboardShortcuts.Recorder("Démarrer / arrêter", name: .recorderToggle)
-                HelpText("Distinct du Mode enregistrement (Ctrl+Option+R) qui masque la notch.")
+                KeyboardShortcuts.Recorder("Enregistrer en GIF", name: .recorderGifToggle)
+                HelpText("Distinct du Mode enregistrement (Ctrl+Option+R) qui masque la notch. Le raccourci GIF enregistre, convertit, puis met le MP4 temporaire à la corbeille.")
             }
             Section("Bulle caméra") {
                 Toggle("Afficher la bulle caméra", isOn: $module.settings.cameraEnabled)
@@ -38,6 +39,15 @@ struct RecorderPage: View {
             }
             Section("Son") {
                 Toggle("Enregistrer le micro", isOn: $module.settings.microphoneEnabled)
+            }
+            Section("GIF") {
+                Picker("Images par seconde", selection: $module.settings.gifFPS) {
+                    ForEach(GifFPS.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Largeur maximale", selection: $module.settings.gifWidth) {
+                    ForEach(GifWidth.allCases) { Text($0.title).tag($0) }
+                }
+                HelpText("Boucle infinie, jamais agrandi, 256 couleurs. Baisser les images par seconde et la largeur réduit le poids. Au-delà de 900 images, la fréquence baisse d'elle-même.")
             }
             Section("Fichiers") {
                 LabeledContent("Dossier") {

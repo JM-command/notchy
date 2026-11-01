@@ -8,6 +8,7 @@
 import AppKit
 import KeyboardShortcuts
 import RecorderCore
+import RecorderKit
 import SwiftUI
 
 struct RecorderView: View {
@@ -46,6 +47,13 @@ struct RecorderView: View {
                 Text(module.state == .preparing ? "Préparation..." : "Enregistrer")
                     .font(.system(size: 11, weight: .medium))
                 Text(shortcutText).font(.caption2).foregroundStyle(.tertiary)
+                Button { module.toggle(gif: true) } label: {
+                    Label("GIF", systemImage: "photo.stack").font(.system(size: 10, weight: .semibold)).fixedSize()
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+                .buttonStyle(.plain).disabled(module.state == .preparing)
+                .help("Enregistrer directement en GIF (\(gifShortcutText))")
             }
             VStack(alignment: .leading, spacing: 8) {
                 toggle("Bulle caméra", "camera.fill", $module.settings.cameraEnabled)
@@ -87,8 +95,13 @@ struct RecorderView: View {
                     .foregroundStyle(module.state == .paused ? .secondary : .primary)
             }
             if module.state == .finishing {
-                ProgressView().controlSize(.small)
-                Text("Finalisation...").font(.callout).foregroundStyle(.secondary)
+                if let value = module.gifProgress {
+                    ProgressView(value: value).frame(width: 90)
+                    Text("Conversion GIF \(Int(value * 100)) %").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    ProgressView().controlSize(.small)
+                    Text("Finalisation...").font(.callout).foregroundStyle(.secondary)
+                }
             } else {
                 round(module.state == .paused ? "play.fill" : "pause.fill", module.state == .paused ? "Reprendre" : "Pause") {
                     module.state == .paused ? module.resume() : module.pause()
@@ -110,12 +123,13 @@ struct RecorderView: View {
     // MARK: Après
 
     private func finished(_ url: URL) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let isGif = url.pathExtension.lowercased() == "gif"
+        return HStack(alignment: .top, spacing: 12) {
             Group {
                 if let image = module.thumbnail {
                     Image(nsImage: image).resizable().scaledToFit()
                 } else {
-                    Image(systemName: "film").font(.title).foregroundStyle(.secondary)
+                    Image(systemName: isGif ? "photo.stack" : "film").font(.title).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 190, height: 112)
@@ -123,21 +137,56 @@ struct RecorderView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.15), lineWidth: 1))
             .onDrag { NSItemProvider(object: url as NSURL) }
-            .help("Glisse la vidéo vers une app, le Finder ou un mail")
+            .help("Glisse le fichier vers une app, le Finder ou un mail")
             VStack(alignment: .leading, spacing: 8) {
                 Text(url.lastPathComponent).font(.system(size: 12, weight: .semibold)).lineLimit(2)
-                Text("\(RecordingClock.format(module.lastDuration)) · \(Self.size(of: url))")
+                Text(isGif ? gifDetail(module.gifResult, url) : "\(RecordingClock.format(module.lastDuration)) · \(Self.size(of: url))")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     action("Ouvrir", "play.rectangle") { module.open(url) }
                     action("Révéler", "folder") { module.reveal(url) }
                     action("Dépôt", "tray.and.arrow.down") { module.sendToDepot(url) }
+                    if !isGif { gifButton(url) }
                 }
+                if !isGif, let gif = module.gifResult { gifRow(gif) }
+                if let error = module.gifError { Text(error).font(.caption2).foregroundStyle(.orange).lineLimit(2) }
                 HStack(spacing: 6) {
                     action("Nouveau", "record.circle") { module.dismissResult() }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func gifButton(_ url: URL) -> some View {
+        if let value = module.gifProgress {
+            HStack(spacing: 5) {
+                ProgressView(value: value).frame(width: 46)
+                Button { module.cancelGif() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Annuler la conversion")
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Capsule().fill(Color.white.opacity(0.1)))
+        } else {
+            action("GIF", "photo.stack") { module.convertToGif(url) }
+                .help("Convertir en GIF (\(module.settings.gifFPS.title), \(module.settings.gifWidth.title) max)")
+        }
+    }
+
+    private func gifRow(_ gif: GifExportResult) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "photo.stack").font(.system(size: 11)).foregroundStyle(.secondary)
+            Text("\(gif.url.lastPathComponent) · \(gifDetail(gif, gif.url))").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            action("Révéler", "folder") { module.reveal(gif.url) }
+            action("Dépôt", "tray.and.arrow.down") { module.sendToDepot(gif.url) }
+        }
+        .onDrag { NSItemProvider(object: gif.url as NSURL) }
+        .help("Glisse le GIF vers une app, le Finder ou un mail")
+    }
+
+    private func gifDetail(_ gif: GifExportResult?, _ url: URL) -> String {
+        guard let gif else { return Self.size(of: url) }
+        return "\(gif.frames) images · \(gif.width)×\(gif.height) · \(ByteCountFormatter.string(fromByteCount: gif.bytes, countStyle: .file))"
     }
 
     private func action(_ title: String, _ symbol: String, _ run: @escaping () -> Void) -> some View {
@@ -160,6 +209,10 @@ struct RecorderView: View {
 
     private var shortcutText: String {
         KeyboardShortcuts.getShortcut(for: .recorderToggle)?.description ?? "(aucun raccourci)"
+    }
+
+    private var gifShortcutText: String {
+        KeyboardShortcuts.getShortcut(for: .recorderGifToggle)?.description ?? "aucun raccourci"
     }
 
     private static func size(of url: URL) -> String {

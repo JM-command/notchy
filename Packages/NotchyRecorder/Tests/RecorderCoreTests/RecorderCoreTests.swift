@@ -87,4 +87,54 @@ final class RecorderCoreTests: XCTestCase {
         XCTAssertLessThan(BubbleSize.small.diameter, BubbleSize.medium.diameter)
         XCTAssertLessThan(BubbleSize.medium.diameter, BubbleSize.large.diameter)
     }
+
+    func testGifPlanFrames() {
+        let p = GifPlan(duration: 4, sourceWidth: 3024, sourceHeight: 1964, fps: .ten, maxWidth: .w720)
+        XCTAssertEqual(p.delay, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(p.frameCount, 40)
+        XCTAssertEqual(p.times.first, 0)
+        XCTAssertLessThan(p.times.last!, 4)
+        // 15 i/s : délai arrondi à 0,07 s (14,3 i/s)
+        let q = GifPlan(duration: 2, sourceWidth: 1000, sourceHeight: 500, fps: .fifteen, maxWidth: .w480)
+        XCTAssertEqual(q.delay, 0.07, accuracy: 0.0001)
+        XCTAssertEqual(q.frameCount, 28)
+    }
+
+    func testGifPlanCapsFrames() {
+        let p = GifPlan(duration: 600, sourceWidth: 1920, sourceHeight: 1080, fps: .twenty, maxWidth: .w960)
+        XCTAssertLessThanOrEqual(p.frameCount, GifPlan.maxFrames)
+        XCTAssertGreaterThan(p.delay, 0.05)
+    }
+
+    func testGifPlanShortAndEmpty() {
+        XCTAssertEqual(GifPlan(duration: 0, sourceWidth: 100, sourceHeight: 100, fps: .ten, maxWidth: .w480).frameCount, 1)
+        XCTAssertEqual(GifPlan(duration: 0.03, sourceWidth: 100, sourceHeight: 100, fps: .ten, maxWidth: .w480).frameCount, 1)
+    }
+
+    func testGifDimensions() {
+        let a = GifPlan.dimensions(sourceWidth: 3024, sourceHeight: 1964, maxWidth: 720)
+        XCTAssertEqual(a.0, 720)
+        XCTAssertEqual(a.1, 468)
+        // pas d'agrandissement
+        let b = GifPlan.dimensions(sourceWidth: 300, sourceHeight: 201, maxWidth: 720)
+        XCTAssertEqual(b.0, 300)
+        XCTAssertEqual(b.1 % 2, 0)
+        XCTAssertEqual(GifPlan.dimensions(sourceWidth: 0, sourceHeight: 0, maxWidth: 480).0, 2)
+    }
+
+    func testGifNameAndProgress() {
+        XCTAssertEqual(GifPlan.gifName(forVideoNamed: "Notchy 2026-11-01 à 14.30.05.mp4"), "Notchy 2026-11-01 à 14.30.05.gif")
+        XCTAssertEqual(GifPlan.progress(done: 5, total: 10), 0.5)
+        XCTAssertEqual(GifPlan.progress(done: 5, total: 0), 0)
+        XCTAssertEqual(GifPlan.progress(done: 20, total: 10), 1)
+    }
+
+    func testSettingsDecodeOldJSON() throws {
+        let old = #"{"cameraEnabled":false,"bubbleSize":"large","mirror":true,"bubbleInVideo":true,"microphoneEnabled":true}"#
+        let s = try JSONDecoder().decode(RecorderSettings.self, from: Data(old.utf8))
+        XCTAssertFalse(s.cameraEnabled)
+        XCTAssertEqual(s.bubbleSize, .large)
+        XCTAssertEqual(s.gifFPS, .fifteen)
+        XCTAssertEqual(s.gifWidth, .w720)
+    }
 }

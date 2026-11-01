@@ -33,6 +33,13 @@ final class RecorderModule: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var thumbnail: NSImage?
     @Published private(set) var lastDuration: TimeInterval = 0
+    /// Avancement de la conversion GIF (0...1), nil hors conversion.
+    @Published private(set) var gifProgress: Double?
+    /// GIF issu du dernier MP4 (bouton GIF de l'écran de fin).
+    @Published private(set) var gifResult: GifExportResult?
+    @Published private(set) var gifError: String?
+    /// Vrai pour un enregistrement lancé en mode GIF : le MP4 n'est qu'un fichier temporaire.
+    @Published private(set) var gifOnly = false
     @Published var settings: RecorderSettings {
         didSet {
             Defaults[.recorderSettingsData] = try? JSONEncoder().encode(settings)
@@ -47,6 +54,8 @@ final class RecorderModule: ObservableObject {
     private var clock = RecordingClock()
     private var ticker: Timer?
     private var started = false
+    private var gifTask: Task<Void, Never>?
+    private var pendingGifOnly = false
 
     private init() {
         var loaded = RecorderSettings()
@@ -73,22 +82,25 @@ final class RecorderModule: ObservableObject {
         KeyboardShortcuts.onKeyDown(for: .recorderToggle) { [weak self] in
             Task { @MainActor in self?.toggle() }
         }
+        KeyboardShortcuts.onKeyDown(for: .recorderGifToggle) { [weak self] in
+            Task { @MainActor in self?.toggle(gif: true) }
+        }
     }
 
     func stop() {
         guard started else { return }
         started = false
-        KeyboardShortcuts.disable(.recorderToggle)
+        KeyboardShortcuts.disable(.recorderToggle, .recorderGifToggle)
         if state.isActive { Task { await abort() } }
     }
 
     // MARK: Actions
 
     /// Raccourci global : démarre, ou arrête si ça tourne.
-    func toggle() {
+    func toggle(gif: Bool = false) {
         switch state {
         case .recording, .paused: Task { await finish() }
-        case .idle, .finished, .failed: Task { await begin() }
+        case .idle, .finished, .failed: Task { await begin(gifOnly: gif) }
         case .preparing, .finishing: break
         }
     }
@@ -107,15 +119,22 @@ final class RecorderModule: ObservableObject {
     }
 
     func dismissResult() {
-        guard apply(.dismiss) else { return }
+        guard gifProgress == nil, apply(.dismiss) else { return }
         thumbnail = nil
         notice = nil
+        gifResult = nil
+        gifError = nil
+        gifOnly = false
     }
 
-    func begin() async {
+    func begin(gifOnly asGif: Bool = false) async {
         guard apply(.start) else { return }
         notice = nil
         thumbnail = nil
+        gifResult = nil
+        gifError = nil
+        gifProgress = nil
+        gifOnly = asGif
         timer.elapsed = 0
 
         guard RecorderPermissions.screenGranted else {
@@ -128,7 +147,7 @@ final class RecorderModule: ObservableObject {
             useCamera = false
             notice = "Caméra refusée : enregistrement sans bulle. Autorise-la dans Réglages Système."
         }
-        var useMic = settings.microphoneEnabled
+        var useMic = settings.microphoneEnabled && !asGif
         if useMic, !(await RecorderPermissions.requestMicrophone()) {
             useMic = false
             notice = "Micro refusé : enregistrement sans son. Autorise-le dans Réglages Système."
@@ -148,7 +167,7 @@ final class RecorderModule: ObservableObject {
         }
         guard state == .preparing else { bubble.hide(); return }
 
-        let url = RecorderOutput.nextURL(settings: settings)
+        let url = asGif ? Self.temporaryVideoURL() : RecorderOutput.nextURL(settings: settings)
         let displayID = (screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
         do {
             try await engine.start(.init(displayID: displayID, outputURL: url, microphone: useMic, keepWindowNumbers: keep))
@@ -172,6 +191,10 @@ final class RecorderModule: ObservableObject {
             let url = try await engine.stop()
             bubble.hide()
             lastDuration = duration
+            if gifOnly {
+                await finishAsGif(from: url)
+                return
+            }
             _ = apply(.finished(url))
             loadThumbnail(for: url)
             onResult?()
@@ -201,6 +224,68 @@ final class RecorderModule: ObservableObject {
             fail(message)
             onResult?()
         }
+    }
+
+    // MARK: GIF
+
+    /// Mode GIF : convertit le MP4 temporaire, puis le met à la corbeille.
+    private func finishAsGif(from video: URL) async {
+        let destination = Self.gifDestination(for: Date(), settings: settings)
+        await runGifExport(from: video, to: destination)
+        try? FileManager.default.trashItem(at: video, resultingItemURL: nil)
+        if let result = gifResult {
+            _ = apply(.finished(result.url))
+            thumbnail = NSImage(contentsOf: result.url)
+        } else {
+            fail(gifError ?? "Conversion GIF impossible.")
+        }
+        onResult?()
+    }
+
+    /// Bouton GIF de l'écran de fin : convertit le MP4 enregistré à côté de lui.
+    func convertToGif(_ video: URL) {
+        guard gifProgress == nil else { return }
+        gifTask = Task {
+            let name = GifPlan.gifName(forVideoNamed: video.lastPathComponent)
+            let destination = RecorderOutput.uniqueURL(in: video.deletingLastPathComponent(), name: name)
+            await runGifExport(from: video, to: destination)
+        }
+    }
+
+    func cancelGif() { gifTask?.cancel() }
+
+    private func runGifExport(from video: URL, to destination: URL) async {
+        gifError = nil
+        gifResult = nil
+        gifProgress = 0
+        let fps = settings.gifFPS, width = settings.gifWidth
+        let task = Task.detached { () -> Result<GifExportResult, Error> in
+            do {
+                let r = try await GifExporter.export(source: video, destination: destination, fps: fps, maxWidth: width) { value in
+                    Task { @MainActor in
+                        if RecorderModule.shared.gifProgress != nil { RecorderModule.shared.gifProgress = value }
+                    }
+                }
+                return .success(r)
+            } catch { return .failure(error) }
+        }
+        let outcome = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        gifProgress = nil
+        switch outcome {
+        case .success(let r): gifResult = r
+        case .failure(let e): gifError = e is CancellationError ? "Conversion annulée." : e.localizedDescription
+        }
+    }
+
+    private static func temporaryVideoURL() -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NotchyGif", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(UUID().uuidString + ".mp4")
+    }
+
+    private static func gifDestination(for date: Date, settings: RecorderSettings) -> URL {
+        let name = GifPlan.gifName(forVideoNamed: RecorderOutput.fileName(for: date))
+        return RecorderOutput.uniqueURL(in: settings.outputFolder(), name: name)
     }
 
     // MARK: Fichier terminé

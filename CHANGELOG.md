@@ -2,6 +2,17 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.0] - 2026-11-01 05:20
+
+### Phase 17 : Export GIF de l'Enregistreur
+
+- **Ajouté**: Export d'un MP4 enregistré en GIF animé via ImageIO (sans dépendance), boucle infinie, images écrites au fil de l'eau pour borner la mémoire
+- **Ajouté**: Bouton GIF sur l'écran de fin avec progression annulable, puis taille, nombre d'images et dimensions du GIF, Révéler, glisser dehors et envoi au Dépôt
+- **Ajouté**: Mode enregistrer en GIF (Ctrl+Option+G, réglable) : enregistre, convertit, puis met le MP4 temporaire à la corbeille
+- **Ajouté**: Réglages GIF par défaut dans la page Enregistreur : 10, 15 ou 20 images par seconde, largeur maximale 480, 720 ou 960 px
+- **Ajouté**: Logique pure GifPlan (délai arrondi au centième, instants des images, dimensions paires sans agrandissement, plafond de 900 images), 6 tests de plus
+- **Modifié**: Décodage des réglages tolérant, les réglages enregistrés avant le GIF restent valides
+
 ## [0.9.1] - 2026-11-01 05:10
 
 ### Phase 16 : Usage, cartes de quota comme Agent Burn

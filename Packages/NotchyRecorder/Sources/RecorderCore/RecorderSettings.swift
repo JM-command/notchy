@@ -37,8 +37,24 @@ public struct RecorderSettings: Codable, Equatable, Sendable {
     public var microphoneEnabled = false
     /// Dossier de sortie personnalisé (nil : ~/Movies/Notchy).
     public var customFolderPath: String?
+    /// Réglages par défaut de l'export GIF.
+    public var gifFPS: GifFPS = .fifteen
+    public var gifWidth: GifWidth = .w720
 
     public init() {}
+
+    // Décodage tolérant : les réglages enregistrés avant l'export GIF n'ont pas ces clés.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cameraEnabled = try c.decodeIfPresent(Bool.self, forKey: .cameraEnabled) ?? cameraEnabled
+        bubbleSize = try c.decodeIfPresent(BubbleSize.self, forKey: .bubbleSize) ?? bubbleSize
+        mirror = try c.decodeIfPresent(Bool.self, forKey: .mirror) ?? mirror
+        bubbleInVideo = try c.decodeIfPresent(Bool.self, forKey: .bubbleInVideo) ?? bubbleInVideo
+        microphoneEnabled = try c.decodeIfPresent(Bool.self, forKey: .microphoneEnabled) ?? microphoneEnabled
+        customFolderPath = try c.decodeIfPresent(String.self, forKey: .customFolderPath)
+        gifFPS = try c.decodeIfPresent(GifFPS.self, forKey: .gifFPS) ?? gifFPS
+        gifWidth = try c.decodeIfPresent(GifWidth.self, forKey: .gifWidth) ?? gifWidth
+    }
 
     public func outputFolder(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
         RecorderOutput.folder(custom: customFolderPath, home: home)
