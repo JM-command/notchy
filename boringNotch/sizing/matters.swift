@@ -19,14 +19,8 @@ let openNotchSize: CGSize = .init(width: 640, height: 190)
 let maxOpenNotchHeight: CGFloat = 340
 let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchHeight + shadowPadding)
 
-/// Hauteur estimée d'une carte de question : en-tête + boutons, puis question et options de chaque item.
-@MainActor private func questionCardHeight(_ question: PendingQuestion) -> CGFloat {
-    let items = question.questions.reduce(CGFloat(0)) { total, item in
-        let options = item.options.reduce(CGFloat(0)) { $0 + (($1.description?.isEmpty == false) ? 40 : 28) + 4 }
-        return total + 24 + options + 8
-    }
-    return 90 + items
-}
+/// Une carte de question est à hauteur fixe (une question à la fois).
+@MainActor private func questionCardHeight(_ question: PendingQuestion) -> CGFloat { QuestionCard.height }
 
 /// Hauteur de la notch ouverte : s'adapte aux cartes de l'onglet Sessions (questions, permissions, sessions).
 @MainActor func desiredOpenNotchHeight(for view: NotchViews) -> CGFloat {

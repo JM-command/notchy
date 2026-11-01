@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.2] - 2026-11-01 04:45
+
+### Phase 8 : Questions interactives pas à pas
+
+- **Modifié**: Carte de question à hauteur fixe, une question à la fois (Étape n/N, Retour, Suivant, Envoyer à la fin), plus de défilement
+- **Corrigé**: Tant qu'une permission ou une question attend, la notch ne se ferme plus à la sortie du pointeur (fermeture manuelle)
+
 ## [0.6.1] - 2026-11-01 04:30
 
 ### Phase 12 : Courbe Usage alignée sur Agent Burn
