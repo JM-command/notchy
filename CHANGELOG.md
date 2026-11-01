@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.3] - 2026-11-01 05:10
+
+### Phase 9 : Design de la carte question
+
+- **Modifié**: Carte question sobre façon Ping Island (options numérotées 1 2 3 avec raccourcis clavier, description tronquée, infobulle, bouton Envoyer clair)
+- **Corrigé**: Le geste de défilement vers le haut ne ferme plus la notch tant qu'une question ou une permission attend
+
 ## [0.6.2] - 2026-11-01 04:45
 
 ### Phase 8 : Questions interactives pas à pas

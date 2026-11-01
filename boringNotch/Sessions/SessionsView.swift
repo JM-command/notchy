@@ -145,7 +145,7 @@ private struct ProviderBadge: View {
 /// Question interactive (AskUserQuestion) : une question à la fois (Retour / Suivant, Envoyer à la fin),
 /// hauteur fixe `QuestionCard.height` (reprise par le calcul de hauteur de la notch).
 struct QuestionCard: View {
-    static let height: CGFloat = 258
+    static let height: CGFloat = 280
 
     let question: PendingQuestion
     let session: Session?
@@ -158,68 +158,85 @@ struct QuestionCard: View {
     private var currentAnswered: Bool { !(selection[current.question] ?? []).isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "questionmark.bubble.fill").foregroundStyle(.blue)
-                Text(session?.projectName ?? "Session").font(.headline).lineLimit(1)
+                Text(session?.projectName ?? "Session").font(.system(size: 11, weight: .semibold)).lineLimit(1)
                 ProviderBadge(provider: question.provider)
                 if let header = current.header, !header.isEmpty {
-                    Text(header).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(header).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if items.count > 1 {
-                    Text("Étape \(step + 1)/\(items.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(step + 1)/\(items.count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
-            Text(current.question).font(.callout).lineLimit(2).frame(minHeight: 34, alignment: .topLeading)
+            Text(current.question)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+                .help(current.question)
             VStack(spacing: 4) {
-                ForEach(current.options, id: \.label) { option in optionRow(current, option) }
+                ForEach(Array(current.options.enumerated()), id: \.element.label) { index, option in
+                    optionRow(current, option, index: index)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 140, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 156, alignment: .top)
             Spacer(minLength: 0)
-            HStack {
+            HStack(spacing: 6) {
                 Button("Répondre au terminal") { SessionsController.shared.dismiss(question) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                Spacer()
                 if step > 0 {
                     Button("Retour") { step -= 1 }.buttonStyle(.bordered)
                 }
-                Spacer()
                 if isLast {
                     Button("Envoyer") { send() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
                         .disabled(!items.allSatisfy { !(selection[$0.question] ?? []).isEmpty })
                 } else {
                     Button("Suivant") { step += 1 }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
                         .disabled(!currentAnswered)
                 }
             }
+            .font(.system(size: 11))
             .controlSize(.small)
         }
         .padding(10)
         .frame(height: Self.height)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.18)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.blue.opacity(0.6), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.12), lineWidth: 1))
     }
 
-    private func optionRow(_ item: QuestionItem, _ option: QuestionOption) -> some View {
+    private func optionRow(_ item: QuestionItem, _ option: QuestionOption, index: Int) -> some View {
         let chosen = selection[item.question]?.contains(option.label) ?? false
+        let desc = option.description ?? ""
         return Button { toggle(item, option.label) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: chosen ? (item.multiSelect ? "checkmark.square.fill" : "largecircle.fill.circle")
-                                          : (item.multiSelect ? "square" : "circle"))
-                Text(option.label).font(.caption.weight(.semibold)).lineLimit(1)
-                if let d = option.description, !d.isEmpty {
-                    Text(d).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            HStack(alignment: .top, spacing: 8) {
+                Text("\(index + 1)")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(chosen ? Color.black : Color.secondary)
+                    .frame(width: 16, height: 16)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(chosen ? Color.white : Color.white.opacity(0.12)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(option.label).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                    if !desc.isEmpty {
+                        Text(desc).font(.system(size: 10)).foregroundStyle(.secondary)
+                            .lineLimit(item.options.count > 3 ? 1 : 2)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
                 Spacer(minLength: 0)
+                if chosen { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
             }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(chosen ? 0.18 : 0.07)))
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(chosen ? 0.16 : 0.06)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(desc.isEmpty ? option.label : "\(option.label)\n\(desc)")
+        .keyboardShortcut(index < 9 ? KeyEquivalent(Character("\(index + 1)")) : KeyEquivalent("9"), modifiers: [])
     }
 
     private func toggle(_ item: QuestionItem, _ label: String) {
