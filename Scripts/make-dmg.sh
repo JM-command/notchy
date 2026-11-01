@@ -44,9 +44,6 @@ hdiutil attach "$RW" -mountpoint "/Volumes/$VOL" -nobrowse -quiet
 cp -R "$APP" "/Volumes/$VOL/"
 mkdir "/Volumes/$VOL/.background"
 cp "$WORK/bg/background.png" "/Volumes/$VOL/.background/background.png"
-cp "$WORK/VolumeIcon.icns" "/Volumes/$VOL/.VolumeIcon.icns"
-SetFile -c icnC "/Volumes/$VOL/.VolumeIcon.icns" 2>/dev/null || true
-SetFile -a C "/Volumes/$VOL"
 
 echo "==> Mise en page Finder"
 osascript <<OSA
@@ -72,6 +69,11 @@ tell application "Finder"
 end tell
 OSA
 sync; sleep 2
+# Icône du dossier Applications posée sur l'alias (sinon la case reste vide sur macOS récent)
+swift -e 'import AppKit; let i = NSWorkspace.shared.icon(forFile: "/Applications"); i.size = NSSize(width: 512, height: 512); _ = NSWorkspace.shared.setIcon(i, forFile: "/Volumes/Notchy/Applications", options: [])' 2>/dev/null || true
+cp "$WORK/VolumeIcon.icns" "/Volumes/$VOL/.VolumeIcon.icns"
+SetFile -c icnC "/Volumes/$VOL/.VolumeIcon.icns" 2>/dev/null || true
+SetFile -a C "/Volumes/$VOL"
 chflags hidden "/Volumes/$VOL/.background" "/Volumes/$VOL/.VolumeIcon.icns" 2>/dev/null || true
 hdiutil detach "/Volumes/$VOL" -quiet
 
