@@ -2,6 +2,14 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.4.2] - 2026-11-01 05:10
+
+### Phase 9 : Barre d'outils fidèle à Presentify
+
+- **Modifié**: Barre d'outils refaite sur la référence : poignée 6 points, 5 pastilles, aléatoire, stylo, flèche, rectangle, cercle, texte, gomme, fermeture en débord
+- **Modifié**: Épaisseur, opacité, remplissage, annuler, rétablir, tableau blanc et bascule d'outil déplacés dans un second niveau (bouton « ... »)
+- **Modifié**: Palette par défaut alignée sur Presentify (bleu clair, rouge rose, vert, jaune, violet)
+
 ## [0.4.1] - 2026-11-01 03:50
 
 ### Phase 8 : Outils d'écran refaits d'après Presentify

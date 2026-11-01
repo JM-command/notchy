@@ -17,7 +17,7 @@ public struct RGBA: Codable, Equatable, Hashable, Sendable {
     /// Palette proposée par la touche 1 à 6 en mode dessin.
     public static let palette: [RGBA] = [.red, .yellow, .green, .blue, .white, .black]
     /// Couleurs favorites par défaut de la barre d'outils (touches 1 à 5).
-    public static let defaultFavorites: [RGBA] = [.blue, .red, .green, .yellow, .purple]
+    public static let defaultFavorites: [RGBA] = [RGBA(0.30, 0.72, 1.0), RGBA(0.94, 0.25, 0.35), RGBA(0.42, 1.0, 0.31), RGBA(1.0, 1.0, 0.25), RGBA(0.48, 0.31, 0.78)]
 
     public func withAlpha(_ alpha: Double) -> RGBA { RGBA(r, g, b, alpha) }
 

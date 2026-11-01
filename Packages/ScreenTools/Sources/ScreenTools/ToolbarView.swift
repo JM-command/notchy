@@ -11,6 +11,7 @@ final class ToolbarState: ObservableObject {
     @Published var canUndo = false
     @Published var canRedo = false
     @Published var whiteboard = false
+    @Published var expanded = false
     weak var controller: ScreenToolsController?
 }
 
@@ -89,56 +90,98 @@ struct ToolbarView: View {
     private var s: ScreenToolsSettings { state.settings }
     private var c: ScreenToolsController? { state.controller }
 
+    /// Outils de la rangée principale, dans l'ordre de la barre de référence.
+    private let mainKinds: [DrawKind] = [.pen, .arrow, .rectangle, .ellipse, .text]
+
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "circle.grid.2x3.fill")
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.35)).help("Déplacer la barre")
-            ForEach(ScreenTool.allCases, id: \.self) { tool in
-                IconButton(symbol: tool.symbol, help: tool.label, active: state.activeTool == tool) { c?.activate(tool) }
+        VStack(alignment: .leading, spacing: 0) {
+            mainRow
+            if state.expanded {
+                Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.horizontal, 14)
+                optionsRow.padding(.horizontal, 16).padding(.vertical, 10)
+                    .transition(.opacity)
             }
-            divider
-            switch state.activeTool {
-            case .draw: drawControls
-            case .spotlight: spotlightControls
-            case .zoom: zoomControls
-            case .highlight: highlightControls
-            case nil: EmptyView()
-            }
-            divider
-            IconButton(symbol: "xmark", help: "Fermer (Échap)", active: false, size: 11) { c?.deactivate() }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
         .background(
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                Color.black.opacity(0.78)
+                Color.black.opacity(0.92)
             }
         )
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.08), lineWidth: 1))
+        .overlay(alignment: .topTrailing) { closeButton.offset(x: 9, y: -9) }
         .environment(\.colorScheme, .dark)
+        .animation(.easeOut(duration: 0.15), value: state.expanded)
         .fixedSize()
-        .padding(6)
+        .padding(.top, 14).padding(.leading, 8).padding(.trailing, 16).padding(.bottom, 14)
+    }
+
+    private var mainRow: some View {
+        HStack(spacing: 0) {
+            Grip().padding(.leading, 10).padding(.trailing, 10).help("Déplacer la barre")
+            if state.activeTool == .draw || state.activeTool == nil {
+                ForEach(Array(s.draw.favorites.enumerated()), id: \.offset) { i, color in
+                    ColorDot(color: color, selected: state.activeTool == .draw && s.draw.color == color) { c?.pickFavorite(i) }
+                }
+                GlyphButton(glyph: .shuffle, help: "Couleur aléatoire (6)", active: false) { c?.randomizeDrawColor() }
+                divider
+                ForEach(mainKinds, id: \.self) { kind in
+                    GlyphButton(glyph: kind.glyph, help: kind.label, active: state.activeTool == .draw && s.draw.kind == kind) {
+                        c?.activate(.draw); c?.setDrawKind(kind)
+                    }
+                }
+                divider
+                GlyphButton(glyph: .eraser, help: DrawKind.eraser.label, active: state.activeTool == .draw && s.draw.kind == .eraser) {
+                    c?.activate(.draw); c?.setDrawKind(.eraser)
+                }
+            } else {
+                switch state.activeTool {
+                case .spotlight: spotlightControls
+                case .zoom: zoomControls
+                case .highlight: highlightControls
+                default: EmptyView()
+                }
+            }
+            divider
+            GlyphButton(glyph: .options, help: "Plus d'options", active: state.expanded) { state.expanded.toggle() }
+                .padding(.trailing, 8)
+        }
+        .padding(.vertical, 9)
+    }
+
+    private var closeButton: some View {
+        Button { c?.deactivate() } label: {
+            ZStack {
+                Circle().fill(Color(white: 0.12))
+                Circle().stroke(.white.opacity(0.45), lineWidth: 1)
+                Image(systemName: "xmark").font(.system(size: 6, weight: .bold)).foregroundStyle(.white.opacity(0.75))
+            }
+            .frame(width: 15, height: 15)
+        }
+        .buttonStyle(.plain).help("Fermer (Échap)")
     }
 
     private var divider: some View {
-        Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 20)
+        Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 14).padding(.horizontal, 10)
     }
 
-    // MARK: - Dessin
+    // MARK: - Second niveau
 
-    @ViewBuilder private var drawControls: some View {
-        ForEach(Array(s.draw.favorites.enumerated()), id: \.offset) { i, color in
-            ColorDot(color: color, selected: s.draw.color == color) { c?.pickFavorite(i) }
+    private var optionsRow: some View {
+        HStack(spacing: 10) {
+            ForEach(ScreenTool.allCases, id: \.self) { tool in
+                IconButton(symbol: tool.symbol, help: tool.label, active: state.activeTool == tool) { c?.activate(tool) }
+            }
+            Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 18)
+            if state.activeTool == .draw || state.activeTool == nil { drawOptions }
         }
-        ColorDot(color: s.draw.color, selected: false, ring: true) { c?.presentColorPanel() }
-            .help("Couleur libre")
-        IconButton(symbol: "dice", help: "Couleur aléatoire (6)", active: false) { c?.randomizeDrawColor() }
-        divider
-        ForEach(DrawKind.allCases, id: \.self) { kind in
-            IconButton(symbol: kind.symbol, help: kind.label, active: s.draw.kind == kind) { c?.setDrawKind(kind) }
-        }
-        divider
+    }
+
+    @ViewBuilder private var drawOptions: some View {
+        IconButton(symbol: DrawKind.highlighter.symbol, help: DrawKind.highlighter.label, active: s.draw.kind == .highlighter) { c?.setDrawKind(.highlighter) }
+        IconButton(symbol: DrawKind.line.symbol, help: DrawKind.line.label, active: s.draw.kind == .line) { c?.setDrawKind(.line) }
+        ColorDot(color: s.draw.color, selected: false, ring: true) { c?.presentColorPanel() }.help("Couleur libre")
         Menu {
             ForEach([1.0, 2, 4, 8, 14, 24, 40], id: \.self) { w in
                 Button("\(Int(w)) pt") { c?.setDrawLineWidth(w) }
@@ -154,7 +197,6 @@ struct ToolbarView: View {
         MiniSlider(value: Binding(get: { s.draw.opacity }, set: { c?.setDrawOpacity($0) }), range: 0.1...1, width: 56)
             .help("Opacité")
         IconButton(symbol: "drop.fill", help: "Remplir rectangle et cercle (⌥)", active: s.draw.filled) { c?.toggleFill() }
-        divider
         IconButton(symbol: "arrow.uturn.backward", help: "Annuler (⌘Z)", active: false, enabled: state.canUndo) { c?.undoDrawing() }
         IconButton(symbol: "arrow.uturn.forward", help: "Rétablir (⇧⌘Z)", active: false, enabled: state.canRedo) { c?.redoDrawing() }
         IconButton(symbol: "trash", help: "Tout effacer (Suppr)", active: false) { c?.clearDrawing() }
@@ -217,22 +259,117 @@ private struct IconButton: View {
     }
 }
 
+enum Glyph { case pen, arrow, rectangle, ellipse, text, eraser, shuffle, options }
+
+extension DrawKind {
+    var glyph: Glyph {
+        switch self {
+        case .pen, .highlighter: return .pen
+        case .arrow, .line: return .arrow
+        case .rectangle: return .rectangle
+        case .ellipse: return .ellipse
+        case .text: return .text
+        case .eraser: return .eraser
+        }
+    }
+}
+
+/// Icônes fines tracées à la main, même épaisseur de trait partout.
+private struct GlyphShape: Shape {
+    let glyph: Glyph
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = r.width, h = r.height
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * w, y: r.minY + y * h) }
+        switch glyph {
+        case .pen:
+            p.move(to: pt(0.08, 0.78))
+            p.addCurve(to: pt(0.5, 0.5), control1: pt(0.4, 0.8), control2: pt(0.35, 0.5))
+            p.addCurve(to: pt(0.92, 0.22), control1: pt(0.65, 0.5), control2: pt(0.6, 0.22))
+        case .arrow:
+            p.move(to: pt(0.88, 0.12)); p.addLine(to: pt(0.12, 0.88))
+            p.move(to: pt(0.12, 0.88)); p.addLine(to: pt(0.12, 0.45))
+            p.move(to: pt(0.12, 0.88)); p.addLine(to: pt(0.55, 0.88))
+        case .rectangle:
+            p.addRoundedRect(in: CGRect(x: r.minX, y: r.minY + h * 0.12, width: w, height: h * 0.76), cornerSize: CGSize(width: 2, height: 2))
+        case .ellipse:
+            p.addEllipse(in: r)
+        case .text:
+            p.move(to: pt(0.08, 0.1)); p.addLine(to: pt(0.92, 0.1))
+            p.move(to: pt(0.5, 0.1)); p.addLine(to: pt(0.5, 0.92))
+        case .eraser:
+            p.move(to: pt(0.15, 0.62)); p.addLine(to: pt(0.55, 0.12)); p.addLine(to: pt(0.92, 0.42)); p.addLine(to: pt(0.52, 0.92))
+            p.addLine(to: pt(0.3, 0.92)); p.addLine(to: pt(0.15, 0.62))
+            p.move(to: pt(0.34, 0.37)); p.addLine(to: pt(0.72, 0.67))
+        case .shuffle:
+            p.move(to: pt(0.0, 0.28)); p.addCurve(to: pt(0.5, 0.5), control1: pt(0.3, 0.28), control2: pt(0.3, 0.5))
+            p.addCurve(to: pt(0.82, 0.74), control1: pt(0.65, 0.5), control2: pt(0.65, 0.74))
+            p.move(to: pt(0.0, 0.74)); p.addCurve(to: pt(0.5, 0.5), control1: pt(0.3, 0.74), control2: pt(0.3, 0.5))
+            p.addCurve(to: pt(0.82, 0.28), control1: pt(0.65, 0.5), control2: pt(0.65, 0.28))
+            p.move(to: pt(0.7, 0.12)); p.addLine(to: pt(0.92, 0.28)); p.addLine(to: pt(0.7, 0.44))
+            p.move(to: pt(0.7, 0.58)); p.addLine(to: pt(0.92, 0.74)); p.addLine(to: pt(0.7, 0.9))
+        case .options:
+            for i in 0..<3 { p.addEllipse(in: CGRect(x: r.minX + w * (0.1 + 0.32 * CGFloat(i)), y: r.midY - 1.2, width: 2.4, height: 2.4)) }
+        }
+        return p
+    }
+}
+
+private struct GlyphButton: View {
+    let glyph: Glyph
+    let help: String
+    let active: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            GlyphShape(glyph: glyph)
+                .stroke(Color.white.opacity(active ? 1 : (hover ? 0.95 : 0.78)),
+                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+                .frame(width: glyph == .options ? 14 : 16, height: 16)
+                .frame(width: 30, height: 28)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(active ? Color.white.opacity(0.16) : (hover ? Color.white.opacity(0.08) : .clear)))
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.1)) { hover = h } }
+        .help(help)
+    }
+}
+
+private struct Grip: View {
+    var body: some View {
+        VStack(spacing: 2.5) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(spacing: 2.5) {
+                    Circle().frame(width: 3, height: 3); Circle().frame(width: 3, height: 3)
+                }
+            }
+        }
+        .foregroundStyle(.white.opacity(0.4))
+    }
+}
+
 private struct ColorDot: View {
     let color: RGBA
     let selected: Bool
     var ring = false
     let action: () -> Void
+    @State private var hover = false
 
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(color.swiftUIColor).frame(width: 16, height: 16)
+                Circle().fill(color.swiftUIColor).frame(width: 17, height: 17)
+                    .scaleEffect(hover ? 1.08 : 1)
                 if ring { Circle().stroke(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center), lineWidth: 2).frame(width: 21, height: 21) }
-                if selected { Circle().stroke(.white, lineWidth: 2).frame(width: 22, height: 22) }
+                if selected { Circle().stroke(.white, lineWidth: 2).frame(width: 23, height: 23) }
             }
-            .frame(width: 24, height: 24)
+            .frame(width: 30, height: 28)
         }
         .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.1)) { hover = h } }
     }
 }
 
