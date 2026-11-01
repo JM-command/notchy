@@ -82,7 +82,7 @@ Pour les captures du site, un build Debug lancé avec `NOTCHY_DEMO=1` affiche de
 
 ## Statut
 
-Version 0.11.7. Testé par son auteur, pas à grande échelle : attends-toi à des défauts. Prochaine mise à jour : le retour de la musique.
+Version 0.11.9. Testé par son auteur, pas à grande échelle : attends-toi à des défauts. Prochaine mise à jour : le retour de la musique.
 
 ## Crédits et licences
 
