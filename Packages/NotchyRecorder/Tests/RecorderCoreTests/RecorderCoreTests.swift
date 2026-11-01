@@ -137,4 +137,15 @@ final class RecorderCoreTests: XCTestCase {
         XCTAssertEqual(s.gifFPS, .fifteen)
         XCTAssertEqual(s.gifWidth, .w720)
     }
+
+    func testScreenPermissionError() {
+        let d = RecorderErrorText.screenCaptureDomain
+        XCTAssertTrue(RecorderErrorText.isScreenPermission(domain: d, code: -3801))
+        XCTAssertFalse(RecorderErrorText.isScreenPermission(domain: d, code: -3802))
+        XCTAssertFalse(RecorderErrorText.isScreenPermission(domain: "NSCocoaErrorDomain", code: -3801))
+        XCTAssertEqual(RecorderErrorText.message(domain: d, code: -3801, fallback: "x"), RecorderErrorText.permissionGuide)
+        XCTAssertTrue(RecorderErrorText.message(domain: d, code: -3802, fallback: "x").contains("démarrer"))
+        XCTAssertEqual(RecorderErrorText.message(domain: d, code: -1, fallback: "brut"), "brut")
+        XCTAssertEqual(RecorderErrorText.message(domain: "Autre", code: -3801, fallback: "brut"), "brut")
+    }
 }

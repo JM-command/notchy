@@ -13,6 +13,7 @@ import SwiftUI
 
 struct RecorderPage: View {
     @ObservedObject private var module = RecorderModule.shared
+    @State private var permissions = Self.currentPermissions()
 
     var body: some View {
         Form {
@@ -62,13 +63,20 @@ struct RecorderPage: View {
                 HelpText("Par défaut ~/Movies/Notchy, en MP4 (H.264). Aucun envoi sur le réseau.")
             }
             Section("Permissions") {
-                permissionRow("Enregistrement de l'écran", granted: RecorderPermissions.screenGranted,
+                permissionRow("Enregistrement de l'écran", granted: permissions.screen,
                               pane: "Privacy_ScreenCapture")
-                permissionRow("Caméra", granted: RecorderPermissions.cameraStatus == .authorized, pane: "Privacy_Camera")
-                permissionRow("Micro", granted: RecorderPermissions.microphoneStatus == .authorized, pane: "Privacy_Microphone")
+                permissionRow("Caméra", granted: permissions.camera, pane: "Privacy_Camera")
+                permissionRow("Micro", granted: permissions.microphone, pane: "Privacy_Microphone")
             }
         }
         .formStyle(.grouped)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            permissions = Self.currentPermissions()
+        }
+    }
+
+    private static func currentPermissions() -> (screen: Bool, camera: Bool, microphone: Bool) {
+        (RecorderPermissions.screenGranted, RecorderPermissions.cameraStatus == .authorized, RecorderPermissions.microphoneStatus == .authorized)
     }
 
     private func permissionRow(_ title: String, granted: Bool, pane: String) -> some View {

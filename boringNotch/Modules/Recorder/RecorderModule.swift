@@ -38,6 +38,8 @@ final class RecorderModule: ObservableObject {
     /// GIF issu du dernier MP4 (bouton GIF de l'écran de fin).
     @Published private(set) var gifResult: GifExportResult?
     @Published private(set) var gifError: String?
+    /// Problème d'autorisation écran en cours (vue d'échec avec boutons Réglages / Réessayer).
+    @Published private(set) var screenIssue: ScreenIssue?
     /// Vrai pour un enregistrement lancé en mode GIF : le MP4 n'est qu'un fichier temporaire.
     @Published private(set) var gifOnly = false
     @Published var settings: RecorderSettings {
@@ -56,6 +58,14 @@ final class RecorderModule: ObservableObject {
     private var started = false
     private var gifTask: Task<Void, Never>?
     private var pendingGifOnly = false
+    private var openedSettings = false
+    private var activeObserver: NSObjectProtocol?
+
+    enum ScreenIssue: Equatable {
+        case denied
+        case granted
+        case needsRestart
+    }
 
     private init() {
         var loaded = RecorderSettings()
@@ -65,6 +75,11 @@ final class RecorderModule: ObservableObject {
         settings = loaded
         engine.onFailure = { [weak self] message in
             Task { @MainActor in self?.handleFailure(message) }
+        }
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.recheckScreenPermission() }
         }
     }
 
@@ -122,6 +137,7 @@ final class RecorderModule: ObservableObject {
         guard gifProgress == nil, apply(.dismiss) else { return }
         thumbnail = nil
         notice = nil
+        screenIssue = nil
         gifResult = nil
         gifError = nil
         gifOnly = false
@@ -139,7 +155,7 @@ final class RecorderModule: ObservableObject {
 
         guard RecorderPermissions.screenGranted else {
             RecorderPermissions.requestScreen()
-            fail("Autorise Notchy dans Réglages Système > Confidentialité > Enregistrement de l'écran, puis relance l'app.")
+            failScreen(.denied)
             return
         }
         var useCamera = settings.cameraEnabled
@@ -173,7 +189,12 @@ final class RecorderModule: ObservableObject {
             try await engine.start(.init(displayID: displayID, outputURL: url, microphone: useMic, keepWindowNumbers: keep))
         } catch {
             bubble.hide()
-            fail(error.localizedDescription)
+            let ns = error as NSError
+            if RecorderErrorText.isScreenPermission(domain: ns.domain, code: ns.code) {
+                failScreen(.denied)
+            } else {
+                fail(RecorderErrorText.message(domain: ns.domain, code: ns.code, fallback: error.localizedDescription))
+            }
             return
         }
         guard apply(.started) else { return }
@@ -327,7 +348,48 @@ final class RecorderModule: ObservableObject {
         return true
     }
 
+    private func failScreen(_ issue: ScreenIssue) {
+        openedSettings = false
+        fail(RecorderErrorText.permissionGuide)
+        screenIssue = issue
+    }
+
+    func openScreenSettings() {
+        openedSettings = true
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Retour dans l'app après un passage par Réglages : détecte l'autorisation, ou le besoin de relancer.
+    private func recheckScreenPermission() {
+        guard case .failed = state, screenIssue != nil else { return }
+        if RecorderPermissions.screenGranted {
+            screenIssue = .granted
+            state = .failed("Autorisation détectée. Tu peux relancer l'enregistrement.")
+        } else if openedSettings {
+            screenIssue = .needsRestart
+            state = .failed(RecorderErrorText.restartNeeded)
+        }
+    }
+
+    func relaunchApp() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
+            Task { @MainActor in NSApp.terminate(nil) }
+        }
+    }
+
+    /// Bouton « Réessayer » / « Enregistrer » de la vue d'échec.
+    func retryAfterFailure() {
+        let gif = gifOnly
+        dismissResult()
+        Task { await begin(gifOnly: gif) }
+    }
+
     private func fail(_ message: String) {
+        screenIssue = nil
         state = .failed(message)
         notice = nil
         timer.elapsed = 0

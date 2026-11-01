@@ -2,6 +2,16 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.4] - 2026-11-01 05:51
+
+### Phase 21 : Permission Enregistrement de l'écran
+
+- **Ajouté**: Vue d'échec avec guide en 2 lignes et boutons « Ouvrir Réglages » et « Réessayer » quand l'autorisation écran manque
+- **Ajouté**: Détection au retour dans l'app (didBecomeActive) : autorisation détectée, ou « Un redémarrage de Notchy est nécessaire » avec bouton Relancer
+- **Ajouté**: Traduction en français de l'erreur -3801 et des erreurs SCStream courantes (RecorderErrorText), avec test
+- **Modifié**: Page Réglages Enregistreur : statuts écran, caméra et micro rafraîchis au retour dans l'app
+- **Modifié**: Version 0.11.4 (build 1104)
+
 ## [0.11.3] - 2026-11-01 05:48
 
 ### Phase 20 : Raccourcis en Option+lettre

@@ -201,8 +201,21 @@ struct RecorderView: View {
     private func failure(_ message: String) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(.orange)
-            Text(message).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(4)
-            action("OK", "checkmark") { module.dismissResult() }
+            Text(message).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(5)
+            HStack(spacing: 6) {
+                switch module.screenIssue {
+                case .denied:
+                    action("Ouvrir Réglages", "gearshape") { module.openScreenSettings() }
+                    action("Réessayer", "arrow.clockwise") { module.retryAfterFailure() }
+                case .granted:
+                    action("Enregistrer", "record.circle") { module.retryAfterFailure() }
+                case .needsRestart:
+                    action("Relancer", "arrow.triangle.2.circlepath") { module.relaunchApp() }
+                    action("Ouvrir Réglages", "gearshape") { module.openScreenSettings() }
+                case nil:
+                    action("OK", "checkmark") { module.dismissResult() }
+                }
+            }
         }
         .padding(.horizontal, 24)
     }
