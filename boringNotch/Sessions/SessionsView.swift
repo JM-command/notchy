@@ -22,7 +22,7 @@ struct SessionsView: View {
                     PermissionCard(request: request, session: controller.session(id: request.sessionId))
                 }
                 if controller.sessions.isEmpty && controller.pending.isEmpty {
-                    Text("Aucune session Claude Code ouverte")
+                    Text("0 session")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 60)
                 } else {

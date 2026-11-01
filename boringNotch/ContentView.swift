@@ -56,7 +56,7 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 let mainLayout = NotchLayout()
-                    .frame(alignment: .top)
+                    .frame(width: vm.notchState == .open ? openNotchSize.width - 62 : nil, alignment: .top)
                     .padding(
                         .horizontal,
                         vm.notchState == .open
@@ -167,7 +167,8 @@ struct ContentView: View {
                         Group {
                             if chatEnabled {
                                 CatView(animator: CatController.shared.animator, height: 14)
-                                    .overlay(alignment: .topTrailing) {
+                                    .padding(.leading, 8)
+                                    .overlay(alignment: .leading) {
                                         if sessionsEnabled && sessions.flashSessionId != nil {
                                             Circle().fill(.green).frame(width: 6, height: 6)
                                                 .transition(.scale.combined(with: .opacity))
@@ -179,7 +180,7 @@ struct ContentView: View {
                                 Color.clear
                             }
                         }
-                        .frame(width: 26)
+                        .frame(width: 38, height: vm.effectiveClosedNotchHeight, alignment: .center)
                         Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
                         Group {
                             if recording.isOn {
@@ -190,7 +191,7 @@ struct ContentView: View {
                                 Color.clear
                             }
                         }
-                        .frame(width: 26)
+                        .frame(width: 38, height: vm.effectiveClosedNotchHeight, alignment: .center)
                     }
                 }
             }

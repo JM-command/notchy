@@ -2,6 +2,14 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.3.1] - 2026-11-01 03:40
+
+### Phase 7 : Corrections de layout
+
+- **Corrigé**: Largeur de la notch ouverte bornée à 640 pt, l'onglet Usage ne la fait plus déborder ni se décentrer
+- **Corrigé**: Barre fermée élargie (zones latérales 38 pt), chat centré verticalement sans rognage, point vert dégagé
+- **Modifié**: Libellé de l'onglet Sessions vide : « 0 session » (neutre, sans mention de Claude)
+
 ## [0.3.0] - 2026-11-01 03:18
 
 ### Phase 6 : Outils d'écran, mode enregistrement et réglages

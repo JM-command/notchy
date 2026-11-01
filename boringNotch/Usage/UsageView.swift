@@ -57,7 +57,7 @@ private struct AgentQuotaCard: View {
                 case .loaded(let report, let window, _):
                     Text("\(Int(window.usedPercent)) % utilisé"
                          + (report.plan.map { " · \($0)" } ?? ""))
-                        .font(.caption)
+                        .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
                     Text("Reset dans \(Self.duration(minutes: window.minutesUntilReset))")
                         .font(.caption).foregroundStyle(.secondary)
                     Text("\(UsageView.money(window.apiEquivalentSpent)) cette fenêtre")
@@ -67,6 +67,7 @@ private struct AgentQuotaCard: View {
             Spacer(minLength: 0)
         }
         .padding(10)
+        .frame(minWidth: 0)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.07)))
     }
