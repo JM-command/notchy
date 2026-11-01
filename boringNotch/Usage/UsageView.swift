@@ -13,7 +13,7 @@ import SwiftUI
 enum UsageLayout {
     static let chrome: CGFloat = 70   // en-tête de la notch + marges
     static let content: CGFloat = 250 // sélecteur, corps, pied de page
-    static func height(expanded: Bool) -> CGFloat { expanded ? 340 : chrome + content }
+    static func height(expanded: Bool) -> CGFloat { chrome + content }
 }
 
 private enum UsageTheme {
@@ -32,7 +32,7 @@ struct UsageView: View {
         // Redessiné toutes les 30 s pour que durées, prévisions et âges restent justes.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(spacing: 8) {
-                HarnessSelector(store: store)
+                HarnessTopBar(store: store)
                 Group {
                     if store.selection == "general" {
                         GeneralView(store: store, now: context.date)
@@ -100,53 +100,67 @@ private struct HarnessPanel: View {
             }
             .frame(maxWidth: .infinity)
         case .loaded(let quota):
-            if let window = selectedWindow(quota) {
-                let forecast = QuotaForecast(window, at: now)
-                let samples = store.journal.cycleSamples(
-                    key: UsageStore.key(agent, window), forecast: forecast)
-                loadedBody(quota: quota, window: window, forecast: forecast, samples: samples)
-            }
+            loadedBody(quota)
         }
     }
 
-    private func selectedWindow(_ quota: AgentQuota) -> QuotaSnapshot? {
-        let wanted = store.windowKey == "5h" ? "5 h" : "Hebdo"
-        return quota.windows.first { $0.label == wanted } ?? quota.windows.last
-    }
-
-    @ViewBuilder
-    private func loadedBody(quota: AgentQuota, window: QuotaSnapshot, forecast: QuotaForecast,
-                            samples: [QuotaSample]) -> some View {
-        let main = HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                HarnessHeader(agent: agent, quota: quota, now: now)
-                SpendRow(quota: quota)
-                RemainingHero(
-                    forecast: forecast, window: window, quota: quota,
-                    canSwitch: quota.windows.count > 1, store: store)
-                VerdictView(forecast: forecast, window: window)
-            }
-            .frame(width: 262, alignment: .topLeading)
-            QuotaChartView(forecast: forecast, samples: samples, window: window)
-                .frame(maxWidth: .infinity)
-        }
-        if store.detailsExpanded {
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 8) {
-                        main
-                        DetailsView(quota: quota, forecast: forecast, window: window).id("details")
+    /// Cartes de la session 5 h (Claude) puis de la semaine, ou seulement la semaine.
+    private func loadedBody(_ quota: AgentQuota) -> some View {
+        let windows = quota.windows.sorted { $0.windowMinutes < $1.windowMinutes }
+        let main = windows.last ?? windows.first
+        return VStack(alignment: .leading, spacing: 8) {
+            if let main {
+                let forecast = QuotaForecast(main, at: now)
+                if store.detailsExpanded {
+                    QuotaDetails(quota: quota, forecast: forecast, window: main)
+                } else {
+                    VerdictView(forecast: forecast, window: main)
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(windows, id: \.label) { window in
+                            let f = QuotaForecast(window, at: now)
+                            QuotaCard(
+                                agent: agent,
+                                title: window.windowMinutes > 600 ? "HEBDOMADAIRE" : "SESSION DE 5 H",
+                                forecast: f, window: window,
+                                samples: store.journal.cycleSamples(key: UsageStore.key(agent, window), forecast: f),
+                                stale: quota.isStale)
+                        }
                     }
                 }
-                .onAppear {
-                    DispatchQueue.main.async { withAnimation { proxy.scrollTo("details", anchor: .bottom) } }
-                }
             }
-        } else {
-            main
         }
     }
 }
+
+/// Ligne du haut : identité de l'agent à gauche, sélecteur au centre, état de la lecture à droite.
+private struct HarnessTopBar: View {
+    @ObservedObject var store: UsageStore
+
+    var body: some View {
+        ZStack {
+            HarnessSelector(store: store)
+            if store.selection != "general", case .loaded(let quota) = store.states[store.selection] ?? .unknown {
+                HStack {
+                    HStack(spacing: 6) {
+                        Image("brand-\(store.selection)")
+                            .resizable().scaledToFit().frame(width: 22, height: 22)
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(store.selection == "claude" ? "Claude" : "Codex")
+                                .font(.system(size: 12, weight: .semibold))
+                            if let plan = quota.report.plan {
+                                Text(plan).font(.system(size: 10)).foregroundStyle(UsageTheme.muted)
+                            }
+                        }
+                    }
+                    Spacer()
+                    StatusPill(quota: quota, now: .now)
+                }
+            }
+        }
+    }
+}
+
 
 private struct HarnessHeader: View {
     let agent: String
@@ -208,54 +222,20 @@ private struct SpendRow: View {
     }
 }
 
-private struct RemainingHero: View {
-    let forecast: QuotaForecast
-    let window: QuotaSnapshot
-    let quota: AgentQuota
-    let canSwitch: Bool
-    @ObservedObject var store: UsageStore
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(forecast.remaining.formatted(.number.precision(.fractionLength(0))))
-                .font(.system(size: 42, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1).fixedSize()
-                .opacity(quota.isStale ? 0.6 : 1)
-            Text("% restant").font(.system(size: 14)).foregroundStyle(UsageTheme.muted)
-                .lineLimit(1).fixedSize()
-            Spacer(minLength: 0)
-            if canSwitch {
-                Menu {
-                    Button("Limite hebdomadaire") { store.windowKey = "weekly" }
-                    Button("Limite 5 h") { store.windowKey = "5h" }
-                } label: {
-                    Text(UsageFormat.windowTitle(window)).font(.system(size: 11)).lineLimit(1)
-                }
-                .menuStyle(.borderlessButton)
-                .font(.system(size: 11))
-                .foregroundStyle(UsageTheme.muted)
-            } else {
-                Text(UsageFormat.windowTitle(window)).font(.system(size: 11)).foregroundStyle(UsageTheme.muted)
-                    .lineLimit(1)
-            }
-        }
-    }
-}
-
 private struct VerdictView: View {
     let forecast: QuotaForecast
     let window: QuotaSnapshot
 
     var body: some View {
         let verdict = QuotaVerdict.of(forecast)
-        VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 8) {
             Label(headline(verdict), systemImage: icon(verdict))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(color(verdict))
+                .lineLimit(1).fixedSize()
             Text(detail(verdict))
                 .font(.system(size: 11)).foregroundStyle(UsageTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
         }
     }
 
@@ -301,192 +281,6 @@ private struct VerdictView: View {
             }
             return text
         }
-    }
-}
-
-// MARK: - Courbe
-
-private struct QuotaChartView: View {
-    let forecast: QuotaForecast
-    let samples: [QuotaSample]
-    let window: QuotaSnapshot
-
-    private var points: [QuotaSample] {
-        var list = samples.sorted { $0.date < $1.date }
-        let latest = QuotaSample(date: forecast.observedAt, remaining: forecast.remaining)
-        if let last = list.last, abs(last.date.timeIntervalSince(latest.date)) < 1 { list.removeLast() }
-        list.append(latest)
-        return list
-    }
-
-    private var segments: [QuotaSegment] { QuotaChartMath.segments(points, forecast: forecast) }
-    /// Vert par défaut ; rouge seulement si le restant est nettement sous le rythme régulier.
-    private var accent: Color { forecast.isBehind ? UsageTheme.behind : UsageTheme.ahead }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            legend
-            chart.frame(height: 158)
-            if samples.count < 2 {
-                Text("L'historique se construit au fil des rafraîchissements.")
-                    .font(.system(size: 10)).foregroundStyle(UsageTheme.muted)
-            }
-        }
-    }
-
-    private var legend: some View {
-        HStack(spacing: 10) {
-            legendItem("Enregistré", color: accent, dash: [])
-            legendItem("Prévision", color: accent.opacity(0.8), dash: [4, 3])
-            legendItem("Rythme régulier", color: UsageTheme.muted, dash: [2, 2])
-        }
-        .font(.system(size: 10)).foregroundStyle(UsageTheme.muted)
-    }
-
-    private func legendItem(_ title: String, color: Color, dash: [CGFloat]) -> some View {
-        HStack(spacing: 4) {
-            Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 14, y: 0)) }
-                .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dash))
-                .frame(width: 14, height: 2)
-            Text(title)
-        }
-    }
-
-    private var chart: some View {
-        Chart {
-            // Bande du jour courant, comme Agent Burn.
-            if let day = UsageFormat.currentDay(forecast) {
-                RectangleMark(xStart: .value("Début", day.start), xEnd: .value("Fin", day.end),
-                              yStart: .value("Bas", 0.0), yEnd: .value("Haut", 100.0))
-                    .foregroundStyle(accent.opacity(0.07))
-            }
-
-            // Écart au rythme : surface entre le restant enregistré et le rythme régulier.
-            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                ForEach([segment.from, segment.to], id: \.date) { sample in
-                    AreaMark(
-                        x: .value("Date", sample.date),
-                        yStart: .value("Rythme", forecast.idealRemaining(at: sample.date)),
-                        yEnd: .value("Restant", sample.remaining),
-                        series: .value("s", "band\(index)"))
-                    .foregroundStyle((segment.ahead ? UsageTheme.ahead : UsageTheme.behind).opacity(0.28))
-                    .interpolationMethod(.linear)
-                }
-            }
-
-            // Rythme régulier : 100 % au début, 0 % au reset.
-            LineMark(x: .value("Date", forecast.start), y: .value("Restant", 100.0), series: .value("s", "ideal"))
-                .foregroundStyle(UsageTheme.muted)
-                .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
-            LineMark(x: .value("Date", forecast.reset), y: .value("Restant", 0.0), series: .value("s", "ideal"))
-                .foregroundStyle(UsageTheme.muted)
-                .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
-
-            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                ForEach([segment.from, segment.to], id: \.date) { sample in
-                    LineMark(
-                        x: .value("Date", sample.date), y: .value("Restant", sample.remaining),
-                        series: .value("s", "rec\(index)"))
-                    .foregroundStyle(segment.ahead ? UsageTheme.ahead : UsageTheme.behind)
-                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                }
-            }
-
-            if let end = forecast.forecastEnd {
-                LineMark(x: .value("Date", forecast.observedAt), y: .value("Restant", forecast.remaining),
-                         series: .value("s", "forecast"))
-                    .foregroundStyle(accent.opacity(0.8))
-                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                LineMark(x: .value("Date", end.date), y: .value("Restant", end.remaining),
-                         series: .value("s", "forecast"))
-                    .foregroundStyle(accent.opacity(0.8))
-                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 5]))
-            }
-
-            RuleMark(x: .value("Date", forecast.observedAt))
-                .foregroundStyle(Color.white.opacity(0.3))
-                .lineStyle(StrokeStyle(lineWidth: 1))
-            PointMark(x: .value("Date", forecast.observedAt), y: .value("Restant", forecast.remaining))
-                .foregroundStyle(accent)
-                .symbolSize(60)
-                .annotation(position: .top, spacing: 8, overflowResolution: .init(x: .fit, y: .disabled)) {
-                    Text("Dernier")
-                        .font(.system(size: 9, weight: .semibold))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.white.opacity(0.12)))
-                        .foregroundStyle(Color.white.opacity(0.9))
-                }
-        }
-        .chartXScale(domain: forecast.start...forecast.reset, range: .plotDimension(endPadding: 4))
-        .chartYScale(domain: 0.0...100.0, range: .plotDimension(endPadding: 22))
-        .chartYAxis {
-            AxisMarks(position: .leading, values: [0.0, 25.0, 50.0, 75.0, 100.0]) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 5]))
-                    .foregroundStyle(Color.white.opacity(0.18))
-                AxisValueLabel {
-                    if let v = value.as(Double.self) {
-                        Text("\(Int(v))%").font(.system(size: 9)).foregroundStyle(UsageTheme.muted)
-                    }
-                }
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: UsageFormat.gridDates(forecast)) { _ in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color.white.opacity(0.05))
-            }
-            AxisMarks(values: axisDates) { value in
-                AxisValueLabel(centered: true) {
-                    if let date = value.as(Date.self) {
-                        Text(axisLabel(date)).font(.system(size: 9)).foregroundStyle(UsageTheme.muted)
-                    }
-                }
-            }
-        }
-    }
-
-    private var axisDates: [Date] { UsageFormat.axisDates(forecast) }
-    private func axisLabel(_ date: Date) -> String { UsageFormat.axisLabel(date, window: window) }
-}
-
-// MARK: - Détails
-
-private struct DetailsView: View {
-    let quota: AgentQuota
-    let forecast: QuotaForecast
-    let window: QuotaSnapshot
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Détails").font(.system(size: 12, weight: .semibold))
-            row("Reset", UsageFormat.dateTime(forecast.reset, window: window))
-            if window.windowMinutes > 600, let day = forecast.dailyAllowance {
-                row("Rythme conseillé", "\(UsageFormat.decimal(day)) % par jour")
-            } else if let hour = forecast.hourlyAllowance {
-                row("Rythme conseillé", "\(UsageFormat.decimal(hour)) % par heure")
-            }
-            if let left = forecast.projectedRemaining {
-                row("Restant prévu au reset", String(format: "%.0f %%", left))
-            }
-            if let credits = quota.report.resetCreditsAvailable {
-                row("Remises à zéro disponibles", "\(credits)")
-            }
-            ForEach(Array((quota.report.topModels ?? []).prefix(2)), id: \.model) { model in
-                row(model.model, UsageFormat.money(model.cost))
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(UsageTheme.card))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(UsageTheme.stroke))
-    }
-
-    private func row(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title).foregroundStyle(UsageTheme.muted)
-            Spacer()
-            Text(value).monospacedDigit()
-        }
-        .font(.system(size: 11))
     }
 }
 
@@ -665,7 +459,7 @@ enum UsageFormat {
     }
 
     /// Jour courant borné à la fenêtre (nil pour une fenêtre de quelques heures).
-    static func currentDay(_ forecast: QuotaForecast) -> (start: Date, end: Date)? {
+    static func currentDayUnused(_ forecast: QuotaForecast) -> (start: Date, end: Date)? {
         guard forecast.duration > 36_000 else { return nil }
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: forecast.observedAt)

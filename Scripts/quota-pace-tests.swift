@@ -131,5 +131,42 @@ check(cyc.cycleSamples(key: "c", forecast: fcycle).count == 1, "cycle courant is
 let enc = try! JSONEncoder().encode(cyc)
 check((try? JSONDecoder().decode(QuotaJournalData.self, from: enc)) == cyc, "journal Codable")
 
+// --- Courbe en marches, cohérence, import Agent Burn, textes ---
+let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+func smp(_ m: Double, _ r: Double) -> QuotaSample { QuotaSample(date: t0.addingTimeInterval(m * 60), remaining: r) }
+let steps = QuotaChartMath.stepPoints([smp(0, 100), smp(10, 90), smp(20, 90)], until: t0.addingTimeInterval(30 * 60))
+check(steps.count == 5, "marches : point de marche + prolongement")
+check(steps[1].remaining == 100 && steps[1].date == steps[2].date && steps[2].remaining == 90, "marches : maintient puis descend")
+check(steps.last!.remaining == 90 && steps.last!.date == t0.addingTimeInterval(1800), "marches : prolongé jusqu'à maintenant")
+check(QuotaChartMath.stepPoints([], until: t0).isEmpty, "marches : vide")
+let incons = QuotaJournalData.consistent([smp(0, 100), smp(10, 40), smp(20, 80), smp(30, 79.5)])
+check(incons.map(\.remaining) == [100, 80, 79.5], "cohérence : sur-comptage écarté")
+check(QuotaJournalData.consistent([smp(0, 100), smp(10, 90), smp(20, 80)]).count == 3, "cohérence : série normale gardée")
+var mj = QuotaJournalData()
+mj.record(smp(100, 70), key: "m")
+mj.merge([smp(0, 100), smp(50, 80)], key: "m")
+check(mj.series["m"]!.map(\.remaining) == [100, 80, 70], "fusion : triée par date")
+mj.merge([smp(0, 100), smp(50, 80)], key: "m")
+check(mj.series["m"]!.count == 3, "fusion : idempotente")
+check(AgentBurnHistory.key(agent: "claude-session", windowMinutes: 300) == "claude.5h", "import : session 5 h")
+check(AgentBurnHistory.key(agent: "codex", windowMinutes: 43_200) == nil, "import : fenêtre mensuelle ignorée")
+let csv = """
+observed_at,observed_at_ms,source,agent,window_minutes,used_percent,remaining_percent,elapsed_percent,resets_at,api_equivalent_spent
+2026-10-14T00:20:30.220Z,1791937230221,|/Users/x/.codex,claude,10080,5,95,26.3938,2026-10-19T04:00:00.488Z,0
+2026-10-14T00:20:30.220Z,1791937230221,"a,b",claude-session,300,31,69,93.4985,2026-10-14T00:40:00.488Z,0
+2026-10-14T00:20:30.220Z,1791937230221,|/Users/x/.codex,codex,43200,1,99,1,2026-10-14T00:40:00.488Z,0
+bad,line
+"""
+let imp = AgentBurnHistory.parse(csv, since: Date(timeIntervalSince1970: 0))
+check(imp["claude.weekly"]?.first?.remaining == 95, "import : Claude hebdo")
+check(imp["claude.5h"]?.first?.remaining == 69, "import : source avec virgule")
+check(imp.count == 2, "import : fenêtre inconnue et ligne cassée ignorées")
+check(AgentBurnHistory.parse(csv, since: Date(timeIntervalSince1970: 2_000_000_000)).isEmpty, "import : filtre par date")
+check(QuotaText.paceBadge(delta: 5).text == "+5 pts d'avance", "badge : entier")
+check(QuotaText.paceBadge(delta: 62.4).text == "+62,4 pts d'avance", "badge : décimale française")
+check(QuotaText.paceBadge(delta: -0.3) == ("−0,3 pts de retard", false), "badge : retard rouge")
+check(QuotaText.resetIn(3 * 3600 + 26 * 60) == "3 h 26" && QuotaText.resetIn(26 * 3600) == "1 j 2 h" && QuotaText.resetIn(86_400) == "1 j", "reset dans")
+check(QuotaText.resetIn(2400) == "40 min", "reset dans : minutes")
+
 if failures > 0 { print("\(failures) échec(s)"); exit(1) }
 print("Tous les tests passent")

@@ -56,6 +56,7 @@ final class UsageStore: ObservableObject {
 
     private var loop: Task<Void, Never>?
     private var lastRefresh: Date?
+    private var importedModification: Date?
 
     private init() {
         for agent in Self.agents { states[agent] = .unknown }
@@ -84,6 +85,7 @@ final class UsageStore: ObservableObject {
         lastRefresh = Date()
         defer { isRefreshing = false }
 
+        await importAgentBurnHistory()
         let summary = try? await AgentBurnClient.summary("today")
         if Task.isCancelled { return }
         if let cost = summary?.totals.totalCost, cost.isFinite { todayCost = cost } else { todayCost = nil }
@@ -122,6 +124,24 @@ final class UsageStore: ObservableObject {
                 markFailed(agent)
             }
         }
+    }
+
+    /// Reprend l'historique des quotas qu'Agent Burn enregistre déjà (dates et pourcentages seulement),
+    /// quand l'app est installée. Relu seulement si le fichier a changé.
+    private func importAgentBurnHistory() async {
+        guard let url = AgentBurnHistory.fileURL,
+              let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
+              modified != importedModification
+        else { return }
+        let since = Date().addingTimeInterval(-QuotaJournalData.maxAge)
+        let imported = await Task.detached(priority: .utility) { () -> [String: [QuotaSample]] in
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [:] }
+            return AgentBurnHistory.parse(text, since: since)
+        }.value
+        guard !imported.isEmpty else { return }
+        for (key, samples) in imported { journal.merge(samples, key: key) }
+        importedModification = modified
+        QuotaJournal.save(journal)
     }
 
     /// Clé de série du journal : "claude.5h", "claude.weekly".

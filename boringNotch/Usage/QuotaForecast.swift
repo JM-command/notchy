@@ -154,7 +154,7 @@ enum QuotaChartMath {
 struct QuotaJournalData: Codable, Equatable, Sendable {
     var series: [String: [QuotaSample]] = [:]
 
-    static let maxSamplesPerSeries = 1500
+    static let maxSamplesPerSeries = 3000
     static let maxAge: TimeInterval = 35 * 86_400
     /// Deux relevés plus proches que cela ne portent pas d'information : on remplace.
     static let minSpacing: TimeInterval = 120
@@ -184,9 +184,9 @@ struct QuotaJournalData: Codable, Equatable, Sendable {
 
     /// Relevés du cycle courant : entre le début de la fenêtre et son reset.
     func cycleSamples(key: String, forecast: QuotaForecast) -> [QuotaSample] {
-        (series[key] ?? []).filter {
+        Self.consistent((series[key] ?? []).filter {
             $0.date >= forecast.start.addingTimeInterval(-300) && $0.date <= forecast.reset.addingTimeInterval(300)
-        }
+        })
     }
 }
 

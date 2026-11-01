@@ -2,6 +2,16 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.9.1] - 2026-11-01 05:10
+
+### Phase 16 : Usage, cartes de quota comme Agent Burn
+
+- **Ajouté**: Historique du cycle importé depuis le journal local d'Agent Burn (dates et pourcentages seulement), courbe « enregistré » en marches sur toute la semaine
+- **Ajouté**: Deux cartes côte à côte pour Claude (session 5 h et hebdomadaire), une carte pour Codex, avec pastille d'avance ou de retard et reset
+- **Ajouté**: Surface verte ou rouge entre la courbe et le rythme régulier, marqueur Maintenant, ligne Reset pointillée, prévision au reset
+- **Modifié**: Détails en deux colonnes à la place des cartes, sans défilement, hauteur de notch constante
+- **Corrigé**: Étiquette Maintenant qui chevauchait le point, détails et graphique coupés
+
 ## [0.9.0] - 2026-11-01 05:00
 
 ### Phase 15 : Module Enregistreur (écran en MP4 avec bulle caméra)
