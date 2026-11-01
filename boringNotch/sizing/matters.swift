@@ -30,6 +30,10 @@ let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchH
 
 /// Hauteur de la notch ouverte : s'adapte aux cartes de l'onglet Sessions (questions, permissions, sessions).
 @MainActor func desiredOpenNotchHeight(for view: NotchViews) -> CGFloat {
+    if view == .usage {
+        let rows = UsageStore.shared.maxWindowRows
+        return min(max(openNotchSize.height, UsageLayout.height(rows: rows)), maxOpenNotchHeight)
+    }
     guard view == .sessions else { return openNotchSize.height }
     let controller = SessionsController.shared
     let cards = controller.questions.count + controller.pending.count + controller.sessions.count

@@ -24,8 +24,9 @@ enum AgentBurnClient {
         try await read(HarnessReport.self, arguments: ["harness", agent])
     }
 
+    /// `--value` ajoute les fenêtres du compte Claude (5 h et hebdo) avec leur heure de reset.
     static func summary(_ period: String) async throws -> SummaryReport {
-        try await read(SummaryReport.self, arguments: ["summary", period])
+        try await read(SummaryReport.self, arguments: ["summary", period, "--value"])
     }
 
     static func executableURL() -> URL? {

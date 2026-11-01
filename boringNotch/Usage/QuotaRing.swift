@@ -44,5 +44,6 @@ struct ClosedQuotaRing: View {
     @ObservedObject private var store = UsageStore.shared
     var body: some View {
         QuotaRing(fraction: store.worstFraction)
+            .opacity(store.states.values.contains(where: \.isStale) ? 0.55 : 1)
     }
 }

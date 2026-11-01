@@ -3,19 +3,34 @@
 //  Notchy
 //
 //  État des quotas Claude et Codex. Rafraîchi au plus toutes les 60 s.
-//  Un échec ou un JSON invalide passe l'agent en .unknown : jamais d'ancienne valeur présentée comme fraîche.
+//  Un échec garde la dernière lecture réussie, marquée périmée avec son âge. Sans aucune
+//  lecture réussie, l'état reste .unknown : jamais de valeur inventée.
 //
 
 import Foundation
 import SwiftUI
 
+struct AgentQuota: Equatable {
+    let report: HarnessReport
+    let windows: [QuotaSnapshot]
+    let readAt: Date
+    /// Le dernier rafraîchissement a échoué : les valeurs viennent d'une lecture plus ancienne.
+    var isStale: Bool
+}
+
 enum QuotaState: Equatable {
     case unknown
-    case loaded(HarnessReport, QuotaWindow, Date)
+    case loaded(AgentQuota)
 
+    /// Plus forte utilisation parmi les fenêtres connues (5 h ou hebdo).
     var usedFraction: Double? {
-        if case .loaded(_, let window, _) = self { return window.usedPercent / 100 }
-        return nil
+        guard case .loaded(let quota) = self else { return nil }
+        return quota.windows.map(\.usedPercent).max().map { $0 / 100 }
+    }
+
+    var isStale: Bool {
+        if case .loaded(let quota) = self { return quota.isStale }
+        return false
     }
 }
 
@@ -25,7 +40,6 @@ final class UsageStore: ObservableObject {
 
     static let agents = ["claude", "codex"]
     static let refreshInterval: TimeInterval = 60
-    static let summaryInterval: TimeInterval = 600
 
     @Published private(set) var states: [String: QuotaState] = [:]
     @Published private(set) var todayCost: Double?
@@ -33,7 +47,6 @@ final class UsageStore: ObservableObject {
 
     private var loop: Task<Void, Never>?
     private var lastRefresh: Date?
-    private var lastSummary: Date?
 
     private init() {
         for agent in Self.agents { states[agent] = .unknown }
@@ -62,33 +75,72 @@ final class UsageStore: ObservableObject {
         lastRefresh = Date()
         defer { isRefreshing = false }
 
+        let summary = try? await AgentBurnClient.summary("today")
+        if Task.isCancelled { return }
+        if let cost = summary?.totals.totalCost, cost.isFinite { todayCost = cost } else { todayCost = nil }
+
         for agent in Self.agents {
             guard !Task.isCancelled else { return }
             do {
                 let report = try await AgentBurnClient.harness(agent)
-                if report.liveLimits, let window = report.window, window.isValid {
-                    states[agent] = .loaded(report, window, Date())
-                } else {
-                    states[agent] = .unknown
+                guard report.liveLimits, let window = report.window, window.isValid else {
+                    markFailed(agent)
+                    continue
                 }
+                let now = Date()
+                var windows: [QuotaSnapshot] = []
+                if agent == "claude", let session = Self.sessionSnapshot(summary?.claudeAccount, now: now)
+                    ?? Self.keptSessionSnapshot(states[agent], now: now) {
+                    windows.append(session)
+                }
+                windows.append(QuotaSnapshot(
+                    label: "Hebdo", usedPercent: window.usedPercent, windowMinutes: window.windowMinutes,
+                    resetAt: now.addingTimeInterval(window.minutesUntilReset * 60)))
+                states[agent] = .loaded(AgentQuota(report: report, windows: windows, readAt: now, isStale: false))
             } catch {
                 if Task.isCancelled { return }
-                states[agent] = .unknown
+                markFailed(agent)
             }
         }
+    }
 
-        if lastSummary == nil || Date().timeIntervalSince(lastSummary!) >= Self.summaryInterval {
-            lastSummary = Date()
-            if let summary = try? await AgentBurnClient.summary("today"), summary.totals.totalCost.isFinite {
-                todayCost = summary.totals.totalCost
-            } else {
-                todayCost = nil
-            }
-        }
+    /// Garde la dernière lecture réussie en la marquant périmée ; .unknown si elle n'existe pas.
+    private func markFailed(_ agent: String) {
+        guard case .loaded(var quota) = states[agent] ?? .unknown else { return }
+        quota.isStale = true
+        states[agent] = .loaded(quota)
+    }
+
+    /// Fenêtre 5 h du compte Claude, seulement si la lecture est plausible et pas déjà terminée.
+    private static func sessionSnapshot(_ account: ClaudeAccount?, now: Date) -> QuotaSnapshot? {
+        guard let account, account.sessionUsedPercent.isFinite, (0...100).contains(account.sessionUsedPercent),
+              account.sessionResetsAtMs.isFinite
+        else { return nil }
+        let resetAt = Date(timeIntervalSince1970: account.sessionResetsAtMs / 1000)
+        let remaining = resetAt.timeIntervalSince(now) / 60
+        guard remaining > 0, remaining <= 300 + 1 else { return nil }
+        return QuotaSnapshot(label: "5 h", usedPercent: account.sessionUsedPercent, windowMinutes: 300, resetAt: resetAt)
+    }
+
+    /// Si le résumé a échoué mais que la 5 h précédente n'est pas finie, on la garde (affichée périmée par l'âge de lecture).
+    private static func keptSessionSnapshot(_ state: QuotaState?, now: Date) -> QuotaSnapshot? {
+        guard case .loaded(let quota) = state ?? .unknown,
+              let session = quota.windows.first(where: { $0.label == "5 h" }),
+              session.resetAt > now
+        else { return nil }
+        return session
     }
 
     /// Fraction d'usage la plus élevée parmi les agents connus, nil si tout est inconnu.
     var worstFraction: Double? {
         states.values.compactMap(\.usedFraction).max()
+    }
+
+    /// Nombre de fenêtres de la carte la plus haute, pour dimensionner la notch ouverte.
+    var maxWindowRows: Int {
+        max(1, states.values.map { state -> Int in
+            if case .loaded(let quota) = state { return quota.windows.count }
+            return 1
+        }.max() ?? 1)
     }
 }

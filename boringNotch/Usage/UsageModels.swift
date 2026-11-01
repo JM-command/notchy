@@ -43,6 +43,24 @@ struct SummaryTotals: Decodable, Sendable, Equatable {
     let totalTokens: UInt64
 }
 
+/// Compte Claude vu par `summary today --value` : fenêtre 5 h et hebdo avec leur heure de reset.
+struct ClaudeAccount: Decodable, Sendable, Equatable {
+    let sessionUsedPercent: Double
+    let sessionResetsAtMs: Double
+    let weeklyUsedPercent: Double
+    let weeklyResetsAtMs: Double
+}
+
 struct SummaryReport: Decodable, Sendable, Equatable {
     let totals: SummaryTotals
+    let claudeAccount: ClaudeAccount?
+
+    private enum CodingKeys: String, CodingKey { case totals, claudeAccount }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        totals = try container.decode(SummaryTotals.self, forKey: .totals)
+        // Champ optionnel : un format inattendu ne doit pas invalider le reste du rapport.
+        claudeAccount = try? container.decodeIfPresent(ClaudeAccount.self, forKey: .claudeAccount)
+    }
 }
