@@ -66,7 +66,7 @@ struct ContentView: View {
                         vm.notchState == .open
                         ? Defaults[.cornerRadiusScaling]
                         ? (cornerRadiusInsets.opened.top) : (cornerRadiusInsets.opened.bottom)
-                        : cornerRadiusInsets.closed.bottom
+                        : closedEdgePadding
                     )
                     .padding([.horizontal, .bottom], vm.notchState == .open ? 12 : 0)
                     .background(.black)
@@ -175,24 +175,16 @@ struct ContentView: View {
                         .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
                 } else {
                     HStack(spacing: 0) {
-                        Group {
+                        HStack(spacing: 2) {
+                            if sessionsEnabled, let provider = sessions.flashProvider {
+                                FinishedAgentBadge(provider: provider)
+                                    .transition(.scale.combined(with: .opacity))
+                            }
                             if chatEnabled {
                                 CatView(animator: CatController.shared.animator, height: 16)
-                                    .padding(.leading, 20)
-                                    .overlay(alignment: .leading) {
-                                        if sessionsEnabled, let provider = sessions.flashProvider {
-                                            FinishedAgentBadge(provider: provider)
-                                                .padding(.leading, 2)
-                                                .transition(.scale.combined(with: .opacity))
-                                        }
-                                    }
-                            } else if sessionsEnabled, let provider = sessions.flashProvider {
-                                FinishedAgentBadge(provider: provider)
-                            } else {
-                                Color.clear
                             }
                         }
-                        .frame(width: 46, height: vm.effectiveClosedNotchHeight, alignment: .center)
+                        .frame(width: closedWingWidth, height: vm.effectiveClosedNotchHeight, alignment: .trailing)
                         Rectangle().fill(.clear).frame(width: closedCenterWidth, height: vm.effectiveClosedNotchHeight)
                         Group {
                             if recording.isOn {
@@ -205,8 +197,9 @@ struct ContentView: View {
                                 Color.clear
                             }
                         }
-                        .frame(width: 46, height: vm.effectiveClosedNotchHeight, alignment: .center)
+                        .frame(width: closedWingWidth, height: vm.effectiveClosedNotchHeight, alignment: .leading)
                     }
+                    .animation(.smooth(duration: 0.25), value: closedWingWidth)
                 }
             }
             .zIndex(2)
@@ -248,7 +241,7 @@ struct ContentView: View {
     private var closedCenterWidth: CGFloat {
         let screen = vm.screenUUID.flatMap { NSScreen.screen(withUUID: $0) } ?? NSScreen.main
         let hasNotch = (screen?.safeAreaInsets.top ?? 0) > 0
-        return hasNotch ? vm.closedNotchSize.width + 8 : vm.closedNotchSize.width - 20
+        return hasNotch ? vm.closedNotchSize.width + 12 : vm.closedNotchSize.width - 20
     }
 
     /// Dépôt d'un élément sur la notch (fermée ou ouverte) : copie, puis ouverture sur l'onglet Dépôt.
@@ -258,6 +251,18 @@ struct ContentView: View {
         coordinator.currentView = .depot
         if vm.notchState == .closed { doOpen() }
         return true
+    }
+
+    /// Marge entre le contenu de la barre fermée et son bord extérieur.
+    private let closedEdgePadding: CGFloat = 8
+
+    /// Largeur de chaque aile de la barre fermée : le contenu réel du côté le plus chargé, ailes symétriques pour rester centrées sur l'encoche.
+    private var closedWingWidth: CGFloat {
+        let catWidth = 16 * CGFloat(CatSprites.gridWidth) / CGFloat(CatSprites.gridHeight)
+        var left: CGFloat = chatEnabled ? catWidth + 4 : 0
+        if sessionsEnabled, sessions.flashProvider != nil { left += 16 }
+        let right: CGFloat = recording.isOn ? 12 : recorder.state.showsTimer ? 48 : usageEnabled ? 28 : 0
+        return max(left, right, 12)
     }
 
     private func doOpen() {
