@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.0] - 2026-11-01 04:10
+
+### Phase 11 : Onglet Usage sur le modèle d'Agent Burn
+
+- **Ajouté**: Sélecteur Général / Claude / Codex, en-tête avec icône, forfait et pastille « Snapshot CLI » ou « Dernière lecture réussie »
+- **Ajouté**: Gros chiffre « % restant », dépense 30 jours équivalent API, forfait mensuel, verdict coloré et vide prévu
+- **Ajouté**: Courbe Swift Charts du quota restant (enregistré, prévision, rythme régulier, repère « Dernier », vert en avance, rouge en retard)
+- **Ajouté**: Historique local des relevés dans `~/Library/Application Support/Notchy/quota-history.json` (borné, dates et pourcentages seulement)
+- **Ajouté**: Détails repliables (reset, rythme conseillé par jour ou heure, 2 premiers modèles par dépense) et pied « Mis à jour il y a X » avec rafraîchir
+- **Ajouté**: Calculs purs `QuotaForecast.swift` (prévision, verdict, segments, journal) testés par `Scripts/test-quota-pace.sh`
+- **Modifié**: Pas d'extrapolation avant 3 % de fenêtre écoulée, pour éviter un faux « tu risques de vider » en début de cycle
+- **Modifié**: Hauteur de la notch ouverte fixe pour l'onglet Usage (340 pt avec les détails)
+
 ## [0.5.1] - 2026-11-01 06:00
 
 ### Phase 10 : Onglet Usage enrichi (rythme, vide prévu, fraîcheur)

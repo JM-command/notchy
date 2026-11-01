@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"
-cp boringNotch/Usage/QuotaPace.swift "$tmp/QuotaPace.swift"
+cp boringNotch/Usage/QuotaPace.swift boringNotch/Usage/QuotaForecast.swift "$tmp/"
 cp Scripts/quota-pace-tests.swift "$tmp/main.swift"
-swiftc -o "$tmp/tests" "$tmp/QuotaPace.swift" "$tmp/main.swift"
+swiftc -o "$tmp/tests" "$tmp/QuotaPace.swift" "$tmp/QuotaForecast.swift" "$tmp/main.swift"
 "$tmp/tests"

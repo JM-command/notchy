@@ -36,6 +36,13 @@ struct HarnessReport: Decodable, Sendable, Equatable {
     let apiEquivalentPerMonth: Double
     let pricePerMonth: Double?
     let resetCreditsAvailable: Int?
+    let topModels: [ModelSpend]?
+}
+
+struct ModelSpend: Decodable, Sendable, Equatable {
+    let model: String
+    let cost: Double
+    let tokens: UInt64
 }
 
 struct SummaryTotals: Decodable, Sendable, Equatable {

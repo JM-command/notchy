@@ -44,6 +44,12 @@ final class UsageStore: ObservableObject {
     @Published private(set) var states: [String: QuotaState] = [:]
     @Published private(set) var todayCost: Double?
     @Published private(set) var isRefreshing = false
+    /// Historique local des relevés (date, % restant), enregistré à chaque lecture réussie.
+    /// Choix de l'interface : "general", "claude" ou "codex", fenêtre "weekly" ou "5h", détails ouverts.
+    @Published var selection = "claude"
+    @Published var windowKey = "weekly"
+    @Published var detailsExpanded = false
+    @Published private(set) var journal = QuotaJournal.load()
 
     private var loop: Task<Void, Never>?
     private var lastRefresh: Date?
@@ -89,19 +95,35 @@ final class UsageStore: ObservableObject {
                 }
                 let now = Date()
                 var windows: [QuotaSnapshot] = []
-                if agent == "claude", let session = Self.sessionSnapshot(summary?.claudeAccount, now: now)
-                    ?? Self.keptSessionSnapshot(states[agent], now: now) {
+                var fresh: [QuotaSnapshot] = []
+                if agent == "claude", let session = Self.sessionSnapshot(summary?.claudeAccount, now: now) {
                     windows.append(session)
+                    fresh.append(session)
+                } else if agent == "claude", let kept = Self.keptSessionSnapshot(states[agent], now: now) {
+                    windows.append(kept)
                 }
-                windows.append(QuotaSnapshot(
+                let weekly = QuotaSnapshot(
                     label: "Hebdo", usedPercent: window.usedPercent, windowMinutes: window.windowMinutes,
-                    resetAt: now.addingTimeInterval(window.minutesUntilReset * 60)))
+                    resetAt: now.addingTimeInterval(window.minutesUntilReset * 60))
+                windows.append(weekly)
+                fresh.append(weekly)
+                for snapshot in fresh {
+                    journal.record(
+                        QuotaSample(date: now, remaining: 100 - snapshot.usedPercent),
+                        key: Self.key(agent, snapshot))
+                }
+                QuotaJournal.save(journal)
                 states[agent] = .loaded(AgentQuota(report: report, windows: windows, readAt: now, isStale: false))
             } catch {
                 if Task.isCancelled { return }
                 markFailed(agent)
             }
         }
+    }
+
+    /// Clé de série du journal : "claude.5h", "claude.weekly".
+    static func key(_ agent: String, _ snapshot: QuotaSnapshot) -> String {
+        "\(agent).\(snapshot.label == "Hebdo" ? "weekly" : "5h")"
     }
 
     /// Garde la dernière lecture réussie en la marquant périmée ; .unknown si elle n'existe pas.
