@@ -2,6 +2,14 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.6.1] - 2026-11-01 04:30
+
+### Phase 12 : Courbe Usage alignée sur Agent Burn
+
+- **Corrigé**: Faux rouge en début de cycle : rouge seulement si le restant est à plus de 2 points sous le rythme et après 3 % de fenêtre écoulée, vert par défaut (courbe, point, légende)
+- **Corrigé**: Marques de la courbe décalées par rapport aux graduations (marges du tracé)
+- **Modifié**: Graduations 0, 25, 50, 75, 100 % à gauche, jours centrés sur la partie réelle de la fenêtre, repère « Dernier » neutre au-dessus du point
+
 ## [0.6.0] - 2026-11-01 04:10
 
 ### Phase 11 : Onglet Usage sur le modèle d'Agent Burn

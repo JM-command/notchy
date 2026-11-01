@@ -65,6 +65,18 @@ struct QuotaForecast: Equatable, Sendable {
         max(0, min(100, 100 * (1 - date.timeIntervalSince(start) / duration)))
     }
 
+    /// Écart toléré (points) sous le rythme régulier avant de passer en rouge.
+    static let behindTolerance = 2.0
+
+    /// En retard seulement si le restant est nettement sous le rythme, et pas en tout début de cycle.
+    func isBehind(delta: Double, at date: Date) -> Bool {
+        let elapsedAtDate = date.timeIntervalSince(start) / duration
+        guard elapsedAtDate >= Self.minElapsedForForecast else { return false }
+        return delta < -Self.behindTolerance
+    }
+
+    var isBehind: Bool { isBehind(delta: paceDelta, at: observedAt) }
+
     /// Écart au rythme régulier en points : positif = en avance (il reste plus que prévu).
     var paceDelta: Double { remaining - idealRemaining(at: observedAt) }
 
@@ -110,22 +122,28 @@ struct QuotaSegment: Equatable {
 }
 
 enum QuotaChartMath {
-    /// Découpe la courbe enregistrée en segments en avance ou en retard, en coupant aux croisements.
+    /// Découpe la courbe enregistrée en segments, coupés aux croisements du rythme régulier.
+    /// Un segment n'est « en retard » (rouge) que si son écart moyen est nettement sous le rythme.
     static func segments(_ samples: [QuotaSample], forecast: QuotaForecast) -> [QuotaSegment] {
         let sorted = samples.sorted { $0.date < $1.date }
+        func delta(_ x: QuotaSample) -> Double { x.remaining - forecast.idealRemaining(at: x.date) }
+        func segment(_ a: QuotaSample, _ b: QuotaSample) -> QuotaSegment {
+            let mid = a.date.addingTimeInterval(b.date.timeIntervalSince(a.date) / 2)
+            return QuotaSegment(
+                from: a, to: b, ahead: !forecast.isBehind(delta: (delta(a) + delta(b)) / 2, at: mid))
+        }
         var result: [QuotaSegment] = []
         for (a, b) in zip(sorted, sorted.dropFirst()) {
-            let da = a.remaining - forecast.idealRemaining(at: a.date)
-            let db = b.remaining - forecast.idealRemaining(at: b.date)
+            let da = delta(a), db = delta(b)
             if da * db < 0 {
                 let t = da / (da - db)
-                let mid = QuotaSample(
+                let cross = QuotaSample(
                     date: a.date.addingTimeInterval(b.date.timeIntervalSince(a.date) * t),
                     remaining: a.remaining + (b.remaining - a.remaining) * t)
-                result.append(QuotaSegment(from: a, to: mid, ahead: da >= 0))
-                result.append(QuotaSegment(from: mid, to: b, ahead: db >= 0))
+                result.append(segment(a, cross))
+                result.append(segment(cross, b))
             } else {
-                result.append(QuotaSegment(from: a, to: b, ahead: (da + db) >= 0))
+                result.append(segment(a, b))
             }
         }
         return result

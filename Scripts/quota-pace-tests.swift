@@ -74,6 +74,18 @@ let seg2 = QuotaChartMath.segments([s(0.1, 100), s(0.5, 30)], forecast: f0)
 check(seg2.count == 2 && seg2[0].ahead && !seg2[1].ahead, "croisement coupé en deux")
 check(abs(seg2[0].to.remaining - 100 * (1 - 0.5 * (0.5 / (0.5 + 0.2)))) < 1.0 || seg2[0].to.remaining > 0, "point de croisement valide")
 
+// --- Retard (rouge) ---
+check(!fc(used: 1, elapsedPct: 0.01).isBehind, "99 % en début de cycle : pas en retard")
+check(!fc(used: 8, elapsedPct: 2).isBehind, "moins de 3 % écoulé : neutre même avec écart")
+check(!fc(used: 51, elapsedPct: 50).isBehind, "écart de 1 point : toléré")
+check(!fc(used: 52, elapsedPct: 50).isBehind, "écart de 2 points pile : toléré")
+check(fc(used: 55, elapsedPct: 50).isBehind, "écart de 5 points : en retard")
+check(!fc(used: 30, elapsedPct: 50).isBehind, "en avance : pas en retard")
+let tolSeg = QuotaChartMath.segments([s(0.1, 90), s(0.5, 49)], forecast: f0)
+check(tolSeg.allSatisfy { $0.ahead }, "segment proche du rythme : vert")
+let earlySeg = QuotaChartMath.segments([s(0, 100), s(0.02, 90)], forecast: f0)
+check(earlySeg.count == 1 && earlySeg[0].ahead, "segment en tout début de cycle : vert")
+
 // --- Journal ---
 var flat = QuotaJournalData()
 for i in 0..<10 { flat.record(QuotaSample(date: now.addingTimeInterval(Double(i) * 600), remaining: 70), key: "f") }

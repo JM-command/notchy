@@ -320,8 +320,8 @@ private struct QuotaChartView: View {
     }
 
     private var segments: [QuotaSegment] { QuotaChartMath.segments(points, forecast: forecast) }
-    private var latestAhead: Bool { forecast.paceDelta >= -0.05 }
-    private var accent: Color { latestAhead ? UsageTheme.ahead : UsageTheme.behind }
+    /// Vert par défaut ; rouge seulement si le restant est nettement sous le rythme régulier.
+    private var accent: Color { forecast.isBehind ? UsageTheme.behind : UsageTheme.ahead }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -389,38 +389,36 @@ private struct QuotaChartView: View {
             PointMark(x: .value("Date", forecast.observedAt), y: .value("Restant", forecast.remaining))
                 .foregroundStyle(accent)
                 .symbolSize(60)
-                .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit, y: .fit)) {
+                .annotation(position: .top, spacing: 8, overflowResolution: .init(x: .fit, y: .disabled)) {
                     Text("Dernier")
                         .font(.system(size: 9, weight: .semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(Capsule().fill(accent.opacity(0.25)))
-                        .foregroundStyle(accent)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.white.opacity(0.12)))
+                        .foregroundStyle(Color.white.opacity(0.9))
                 }
         }
-        .chartXScale(domain: forecast.start...forecast.reset)
-        .chartYScale(domain: 0.0...100.0)
+        .chartXScale(domain: forecast.start...forecast.reset, range: .plotDimension(endPadding: 4))
+        .chartYScale(domain: 0.0...100.0, range: .plotDimension(endPadding: 22))
         .chartYAxis {
-            AxisMarks(values: [0.0, 50.0, 100.0]) { value in
+            AxisMarks(position: .leading, values: [0.0, 25.0, 50.0, 75.0, 100.0]) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 5]))
                     .foregroundStyle(Color.white.opacity(0.18))
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
-                        Text("\(Int(v)) %").font(.system(size: 9)).foregroundStyle(UsageTheme.muted)
+                        Text("\(Int(v))%").font(.system(size: 9)).foregroundStyle(UsageTheme.muted)
                     }
                 }
             }
         }
         .chartXAxis {
             AxisMarks(values: axisDates) { value in
-                AxisTick(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color.white.opacity(0.25))
-                AxisValueLabel {
+                AxisValueLabel(centered: true) {
                     if let date = value.as(Date.self) {
                         Text(axisLabel(date)).font(.system(size: 9)).foregroundStyle(UsageTheme.muted)
                     }
                 }
             }
         }
-        .padding(.top, 14)
     }
 
     private var axisDates: [Date] { UsageFormat.axisDates(forecast) }
@@ -625,20 +623,31 @@ enum UsageFormat {
         return date.formatted(style.locale(Locale(identifier: "fr_FR")))
     }
 
-    /// Repères de l'axe X : minuit de chaque jour (hebdo) ou chaque heure pleine (5 h).
+    /// Libellés de l'axe X, alignés sur la fenêtre réelle : le milieu de la partie visible de chaque
+    /// jour (hebdo, seulement si elle fait au moins un demi-jour) ou chaque heure pleine (5 h).
     static func axisDates(_ forecast: QuotaForecast) -> [Date] {
         let calendar = Calendar.current
-        let weekly = forecast.duration > 36_000
-        let component: Calendar.Component = weekly ? .day : .hour
-        var result: [Date] = []
-        var cursor = calendar.dateInterval(of: component, for: forecast.start)?.start ?? forecast.start
-        while cursor <= forecast.reset, result.count < 12 {
-            if cursor >= forecast.start { result.append(cursor) }
-            guard let next = calendar.date(byAdding: component, value: 1, to: cursor) else { break }
-            cursor = next
+        if forecast.duration <= 36_000 {
+            var result: [Date] = []
+            var cursor = calendar.dateInterval(of: .hour, for: forecast.start)?.start ?? forecast.start
+            while cursor <= forecast.reset, result.count < 12 {
+                if cursor > forecast.start, cursor < forecast.reset { result.append(cursor) }
+                guard let next = calendar.date(byAdding: .hour, value: 1, to: cursor) else { break }
+                cursor = next
+            }
+            return result
         }
-        // Le libellé s'écrit à droite du repère : on retire ceux trop proches du reset pour ne pas le couper.
-        return result.filter { forecast.reset.timeIntervalSince($0) > forecast.duration * (weekly ? 0.1 : 0.14) }
+        var result: [Date] = []
+        var dayStart = calendar.startOfDay(for: forecast.start)
+        while dayStart < forecast.reset, result.count < 12 {
+            guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else { break }
+            let from = max(dayStart, forecast.start), to = min(dayEnd, forecast.reset)
+            if to.timeIntervalSince(from) >= 43_200 {
+                result.append(from.addingTimeInterval(to.timeIntervalSince(from) / 2))
+            }
+            dayStart = dayEnd
+        }
+        return result
     }
 
     static func axisLabel(_ date: Date, window: QuotaSnapshot) -> String {
