@@ -8,6 +8,12 @@ protocol OverlayContent: NSView {
     /// Position du curseur dans l'écran, ou nil s'il est sur un autre écran.
     func cursorMoved(_ local: CGPoint?)
     func settingsChanged()
+    /// Bouton principal enfoncé ou relâché (n'importe où sur l'écran).
+    func pointerPressed(_ down: Bool)
+}
+
+extension OverlayContent {
+    func pointerPressed(_ down: Bool) {}
 }
 
 final class OverlayPanel: NSPanel {
@@ -41,6 +47,8 @@ final class OverlayManager {
     private var observers: [NSObjectProtocol] = []
 
     var isShown: Bool { factory != nil }
+    /// Option + molette : nombre de crans (positif = vers le haut).
+    var onOptionScroll: ((Int) -> Void)?
 
     init() {
         observers.append(NotificationCenter.default.addObserver(
@@ -150,13 +158,30 @@ final class OverlayManager {
 
     private func startMonitors() {
         guard globalMonitor == nil else { return }
-        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
+        let buttons: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp]
+        let all = moves.union(buttons).union(.scrollWheel)
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: all) { [weak self] e in
+            MainActor.assumeIsolated { self?.handle(e) }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] e in
-            MainActor.assumeIsolated { self?.pointerMoved() }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: all) { [weak self] e in
+            MainActor.assumeIsolated { self?.handle(e) }
             return e
+        }
+    }
+
+    private func handle(_ e: NSEvent) {
+        switch e.type {
+        case .leftMouseDown, .leftMouseUp:
+            let down = e.type == .leftMouseDown
+            surfaces.forEach { $0.content?.pointerPressed(down) }
+        case .scrollWheel:
+            guard e.modifierFlags.contains(.option) else { return }
+            let d = e.scrollingDeltaY
+            let clicks = e.hasPreciseScrollingDeltas ? Int((d / 10).rounded()) : Int(d.rounded())
+            if clicks != 0 { onOptionScroll?(clicks) }
+        default:
+            pointerMoved()
         }
     }
 

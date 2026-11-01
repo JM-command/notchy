@@ -40,3 +40,10 @@ public enum ZoomGeometry {
         )
     }
 }
+
+extension ZoomGeometry {
+    /// Facteur après `clicks` crans de molette (positif = plus fort), borné.
+    public static func steppedFactor(_ factor: Double, clicks: Int, step: Double) -> Double {
+        clampFactor(factor + Double(clicks) * step)
+    }
+}

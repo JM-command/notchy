@@ -11,6 +11,7 @@ final class ZoomContent: NSView, OverlayContent {
     private let onError: (String) -> Void
     private let lens = NSView()
     private let imageLayer = CALayer()
+    private let borderLayer = CAShapeLayer()
     private var capture: ZoomCapture?
     private var cursor: CGPoint?
 
@@ -21,12 +22,13 @@ final class ZoomContent: NSView, OverlayContent {
         lens.wantsLayer = true
         lens.isHidden = true
         lens.layer?.masksToBounds = true
-        lens.layer?.borderWidth = 3
-        lens.layer?.borderColor = NSColor(white: 1, alpha: 0.9).cgColor
         lens.layer?.backgroundColor = NSColor(white: 0, alpha: 0.25).cgColor
         imageLayer.magnificationFilter = .linear
         imageLayer.contentsGravity = .resize
         lens.layer?.addSublayer(imageLayer)
+        borderLayer.fillColor = nil
+        borderLayer.isHidden = true
+        lens.layer?.addSublayer(borderLayer)
         addSubview(lens)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -66,9 +68,40 @@ final class ZoomContent: NSView, OverlayContent {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         lens.frame = layout.lensFrame
-        lens.layer?.cornerRadius = s.circular ? layout.lensFrame.width / 2 : 18
+        applyShape(s, size: layout.lensFrame.size)
         imageLayer.frame = layout.contentFrame
         CATransaction.commit()
+    }
+
+    /// Forme, bordure et masque de la loupe (le losange passe par un masque, les autres par le rayon des coins).
+    private func applyShape(_ s: ZoomSettings, size: CGSize) {
+        guard let layer = lens.layer else { return }
+        let w = size.width
+        let radius: CGFloat
+        switch s.shape {
+        case .circle: radius = w / 2
+        case .squircle: radius = w * 0.3
+        case .rectangle: radius = 6
+        case .rhombus: radius = 0
+        }
+        if s.shape == .rhombus {
+            let m = CAShapeLayer()
+            m.path = ShapePath.path(.rhombus, in: CGRect(origin: .zero, size: size))
+            layer.mask = m
+            layer.borderWidth = 0
+        } else {
+            layer.mask = nil
+            layer.borderWidth = s.borderWidth
+            layer.borderColor = s.borderColor.nsColor.cgColor
+        }
+        layer.cornerRadius = radius
+        borderLayer.isHidden = s.shape != .rhombus || s.borderWidth == 0
+        if s.shape == .rhombus {
+            borderLayer.frame = CGRect(origin: .zero, size: size)
+            borderLayer.path = ShapePath.path(.rhombus, in: CGRect(origin: .zero, size: size))
+            borderLayer.strokeColor = s.borderColor.nsColor.cgColor
+            borderLayer.lineWidth = s.borderWidth * 2   // moitié extérieure coupée par le masque du parent
+        }
     }
 
     private func startCaptureIfNeeded() {

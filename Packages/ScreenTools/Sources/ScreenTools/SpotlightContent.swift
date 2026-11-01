@@ -37,14 +37,25 @@ final class SpotlightContent: NSView, OverlayContent {
         let s = settings()
         ctx.saveGState()
         ctx.setBlendMode(.copy)
-        ctx.setFillColor(NSColor.black.withAlphaComponent(s.opacity).cgColor)
+        ctx.setFillColor(s.color.nsColor.withAlphaComponent(s.opacity).cgColor)
         ctx.fill(dirtyRect)
         if let c = center {
             ctx.setBlendMode(.destinationOut)
-            let inner = max(0, s.radius - s.feather) / s.radius
-            let colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.black.withAlphaComponent(0).cgColor] as CFArray
-            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, inner, 1]) {
-                ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: s.radius, options: [])
+            if s.shape == .circle {
+                let inner = max(0, s.radius - s.feather) / s.radius
+                let colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.black.withAlphaComponent(0).cgColor] as CFArray
+                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, inner, 1]) {
+                    ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: s.radius, options: [])
+                }
+            } else {
+                // Bord adouci par couches concentriques, de la plus large à la plus petite.
+                let layers = 8
+                ctx.setFillColor(NSColor.black.withAlphaComponent(0.4).cgColor)
+                for k in 0..<layers {
+                    let r = s.radius - s.feather * Double(k) / Double(layers)
+                    ctx.addPath(ShapePath.path(s.shape, in: ShapePath.frame(s.shape, center: c, radius: r)))
+                    ctx.fillPath()
+                }
             }
         }
         ctx.restoreGState()

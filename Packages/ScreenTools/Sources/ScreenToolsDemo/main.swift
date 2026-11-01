@@ -30,6 +30,8 @@ let args = CommandLine.arguments
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { block() } }
     }
 
+    if args.contains("--sample") { controller.drawSampleStrokes() }
+
     if args.contains("--selfcheck") {
         controller.activate(.spotlight)
         print(controller.describe())

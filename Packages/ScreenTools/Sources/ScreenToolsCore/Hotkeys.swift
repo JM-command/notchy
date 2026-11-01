@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ScreenToolAction: String, Codable, CaseIterable, Sendable {
-    case toggleSpotlight, toggleZoom, toggleDraw, deactivate
+    case toggleSpotlight, toggleZoom, toggleDraw, toggleHighlight, deactivate
 }
 
 /// Raccourci global au format Carbon (code de touche virtuel + masque de modificateurs Carbon).
@@ -39,11 +39,12 @@ public struct HotkeyConfig: Codable, Equatable, Sendable {
     public var bindings: [ScreenToolAction: Shortcut]
     public init(bindings: [ScreenToolAction: Shortcut]) { self.bindings = bindings }
 
-    /// Ctrl+Option + S (spotlight), Z (zoom), D (dessin), X (tout désactiver).
+    /// Ctrl+Option + S (spotlight), Z (zoom), D (dessin), H (curseur), X (tout désactiver).
     public static let `default` = HotkeyConfig(bindings: [
         .toggleSpotlight: Shortcut(keyCode: 1, modifiers: Shortcut.control | Shortcut.option),
         .toggleZoom: Shortcut(keyCode: 6, modifiers: Shortcut.control | Shortcut.option),
         .toggleDraw: Shortcut(keyCode: 2, modifiers: Shortcut.control | Shortcut.option),
+        .toggleHighlight: Shortcut(keyCode: 4, modifiers: Shortcut.control | Shortcut.option),
         .deactivate: Shortcut(keyCode: 7, modifiers: Shortcut.control | Shortcut.option),
     ])
 

@@ -2,6 +2,18 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.4.1] - 2026-11-01 03:50
+
+### Phase 8 : Outils d'écran refaits d'après Presentify
+
+- **Ajouté**: Barre d'outils flottante déplaçable (outils, couleurs favorites, couleur libre et aléatoire, épaisseur, opacité, annuler, rétablir, effacer)
+- **Ajouté**: Outils de dessin ligne, ellipse, texte et gomme par objet, remplissage (⌥), contrainte 45° et carré (⇧), tableau blanc (W), effacement automatique
+- **Ajouté**: Outil « Surligner le curseur » (halo, anneau animé au clic, visible au clic seulement), raccourci ⌃⌥H
+- **Ajouté**: Projecteur et loupe avec forme (cercle, rectangle, losange, squircle), couleur, bordure; facteur de zoom à ⌥ + molette
+- **Ajouté**: Analyse comportementale de Presentify dans `projects/notchy/Analyse Presentify UI.md`
+- **Modifié**: Réglages « Outils d'écran » scindés en sections projecteur, zoom, curseur, dessin; réglages Codable rétrocompatibles
+- **Modifié**: `circular` de la loupe remplacé par `shape`; épaisseur maximale 50 pt
+
 ## [0.4.0] - 2026-11-01 03:40
 
 ### Phase 7 : Sessions Codex et questions interactives

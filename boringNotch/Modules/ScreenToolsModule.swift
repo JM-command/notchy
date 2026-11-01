@@ -20,6 +20,7 @@ final class ScreenToolsModule: ObservableObject {
         (.toggleSpotlight, .screenSpotlight),
         (.toggleZoom, .screenZoom),
         (.toggleDraw, .screenDraw),
+        (.toggleHighlight, .screenHighlight),
         (.deactivate, .screenDeactivate),
     ]
 
