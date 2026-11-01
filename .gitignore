@@ -68,3 +68,4 @@ Sparkle*private*
 .DS_Store
 build/
 DerivedData/
+build-release/
