@@ -12,7 +12,8 @@ while let a = args.first {
     case "--socket": if let v = args.first { options.socketPath = v; args.removeFirst() }
     case "--connect-timeout": if let v = args.first, let d = Double(v) { options.connectTimeout = d; args.removeFirst() }
     case "--wait-timeout": if let v = args.first, let d = Double(v) { options.decisionTimeout = d; args.removeFirst() }
-    default: break  // --source claude et toute option future
+    case "--source": if let v = args.first { options.source = v == "codex" ? "codex" : "claude"; args.removeFirst() }
+    default: break  // toute option future
     }
 }
 

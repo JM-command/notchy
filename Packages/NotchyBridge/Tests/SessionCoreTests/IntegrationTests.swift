@@ -136,6 +136,92 @@ final class IntegrationTests: XCTestCase {
         XCTAssertThrowsError(try server.start())
     }
 
+    private let askInput = #","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Quel framework ?","header":"Framework","options":[{"label":"React","description":"UI"},{"label":"Vue"}],"multiSelect":false}]}"#
+
+    func testAskUserQuestionRoundTrip() throws {
+        let store = SessionStore()
+        let server = HookSocketServer(socketPath: sock, store: store)
+        try server.start()
+        defer { server.stop() }
+        let result = ResultBox()
+        Thread { result.set(BridgeClient.run(stdin: self.json("PreToolUse", extra: self.askInput), options: self.options())) }.start()
+        XCTAssertTrue(waitUntil { !store.pendingQuestions().isEmpty })
+        let q = store.pendingQuestions()[0]
+        XCTAssertEqual(q.questions[0].options.map(\.label), ["React", "Vue"])
+        XCTAssertEqual(store.session(id: "s1")?.state, .waitingInput)
+        store.answer(questionId: q.id, answers: ["Quel framework ?": "React"])
+        XCTAssertTrue(waitUntil { result.done })
+        let j = try JSONDecoder().decode(JSONValue.self, from: try XCTUnwrap(result.value))
+        let hso = try XCTUnwrap(j["hookSpecificOutput"])
+        XCTAssertEqual(hso["hookEventName"], .string("PreToolUse"))
+        XCTAssertEqual(hso["permissionDecision"], .string("allow"))
+        XCTAssertEqual(hso["updatedInput"]?["answers"]?["Quel framework ?"], .string("React"))
+        XCTAssertNotNil(hso["updatedInput"]?["questions"], "questions renvoyées intactes")
+        XCTAssertTrue(waitUntil { store.session(id: "s1")?.state == .working })
+    }
+
+    func testQuestionDismissedYieldsNeutralBridge() throws {
+        let store = SessionStore()
+        let server = HookSocketServer(socketPath: sock, store: store)
+        try server.start()
+        defer { server.stop() }
+        let result = ResultBox()
+        Thread { result.set(BridgeClient.run(stdin: self.json("PreToolUse", extra: self.askInput), options: self.options())) }.start()
+        XCTAssertTrue(waitUntil { !store.pendingQuestions().isEmpty })
+        store.cancelQuestion(questionId: store.pendingQuestions()[0].id)
+        XCTAssertTrue(waitUntil { result.done })
+        XCTAssertNil(result.value)
+    }
+
+    func testOrdinaryPreToolUseDoesNotBlock() throws {
+        let store = SessionStore()
+        let server = HookSocketServer(socketPath: sock, store: store)
+        try server.start()
+        defer { server.stop() }
+        let out = BridgeClient.run(stdin: json("PreToolUse", extra: #","tool_name":"Bash","tool_input":{"command":"ls"}"#), options: options())
+        XCTAssertNil(out)
+        XCTAssertTrue(waitUntil { store.session(id: "s1")?.currentTool == "Bash" })
+        XCTAssertTrue(store.pendingQuestions().isEmpty)
+    }
+
+    func testCodexPermissionHasProviderAndNoInterrupt() throws {
+        let store = SessionStore()
+        let server = HookSocketServer(socketPath: sock, store: store)
+        try server.start()
+        defer { server.stop() }
+        var opts = options(); opts.source = "codex"
+        let result = ResultBox()
+        Thread { result.set(BridgeClient.run(stdin: self.json("PermissionRequest", session: "cx", extra: #","tool_name":"Bash","tool_input":{"command":"ls"}"#), options: opts)) }.start()
+        XCTAssertTrue(waitUntil { !store.pendingPermissions().isEmpty })
+        let req = store.pendingPermissions()[0]
+        XCTAssertEqual(req.provider, .codex)
+        XCTAssertEqual(store.session(id: "cx")?.provider, .codex)
+        store.resolve(requestId: req.id, decision: .deny("non", interrupt: true))
+        XCTAssertTrue(waitUntil { result.done })
+        let d = try XCTUnwrap(JSONDecoder().decode(JSONValue.self, from: try XCTUnwrap(result.value))["hookSpecificOutput"]?["decision"])
+        XCTAssertEqual(d["behavior"], .string("deny"))
+        XCTAssertNil(d["interrupt"], "interrupt fait échouer la décision côté Codex")
+    }
+
+    func testCodexAskUserQuestionNeverBlocks() throws {
+        let store = SessionStore()
+        let server = HookSocketServer(socketPath: sock, store: store)
+        try server.start()
+        defer { server.stop() }
+        var opts = options(); opts.source = "codex"
+        XCTAssertNil(BridgeClient.run(stdin: json("PreToolUse", session: "cx", extra: askInput), options: opts))
+        XCTAssertTrue(store.pendingQuestions().isEmpty)
+    }
+
+    func testCodexUserInputToolRaisesInputNeededWithoutBlocking() throws {
+        let store = SessionStore()
+        let events = EventLog()
+        store.setEventHandler { events.add($0) }
+        store.apply(HookPayload(json: try JSONDecoder().decode(JSONValue.self, from: json("PreToolUse", session: "cx", extra: #","tool_name":"request_user_input""#))), provider: .codex)
+        XCTAssertEqual(store.session(id: "cx")?.state, .waitingInput)
+        XCTAssertTrue(events.all.contains { if case .inputNeeded = $0 { return true } else { return false } })
+    }
+
     /// Test de bout en bout avec le vrai binaire, s'il a été compilé (`swift build`).
     func testRealBridgeBinary() throws {
         let products = Bundle(for: IntegrationTests.self).bundleURL.deletingLastPathComponent()
@@ -187,4 +273,11 @@ final class ResultBox: @unchecked Sendable {
     func set(_ x: Data?) { l.lock(); v = x; d = true; l.unlock() }
     var done: Bool { l.lock(); defer { l.unlock() }; return d }
     var value: Data? { l.lock(); defer { l.unlock() }; return v }
+}
+
+final class EventLog: @unchecked Sendable {
+    private let l = NSLock()
+    private var v: [StoreEvent] = []
+    func add(_ e: StoreEvent) { l.lock(); v.append(e); l.unlock() }
+    var all: [StoreEvent] { l.lock(); defer { l.unlock() }; return v }
 }

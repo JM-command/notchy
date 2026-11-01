@@ -1,12 +1,20 @@
 import Foundation
 
+public enum AgentProvider: String, Codable, Equatable, Sendable, CaseIterable {
+    case claude, codex
+
+    public init(source: String?) { self = source == "codex" ? .codex : .claude }
+
+    public var displayName: String { self == .codex ? "Codex" : "Claude" }
+}
+
 /// Message envoyé par le bridge à l'app (une ligne JSON terminée par \n).
 public struct Envelope: Codable, Equatable, Sendable {
     public static let currentVersion = 1
 
     public var version: Int
     public var source: String
-    /// Vrai si le bridge attend une `Response` (PermissionRequest uniquement).
+    /// Vrai si le bridge attend une `Response` (PermissionRequest, ou AskUserQuestion côté Claude).
     public var expectsResponse: Bool
     /// PID du parent du bridge (shell du hook ou Claude Code). Non vérifié, indicatif.
     public var hookParentPid: Int32?
@@ -22,6 +30,17 @@ public struct Envelope: Codable, Equatable, Sendable {
     }
 
     public var hook: HookPayload { HookPayload(json: payload) }
+    public var provider: AgentProvider { AgentProvider(source: source) }
+
+    /// Seuls ces événements bloquent le hook en attendant l'utilisateur.
+    /// Codex n'a aucun mécanisme de réponse à une question : jamais de blocage pour elles.
+    public static func needsResponse(_ hook: HookPayload, provider: AgentProvider) -> Bool {
+        switch hook.event {
+        case .permissionRequest: return true
+        case .preToolUse: return provider == .claude && hook.isAskUserQuestion
+        default: return false
+        }
+    }
 }
 
 public struct PermissionDecision: Codable, Equatable, Sendable {
@@ -48,10 +67,13 @@ public struct PermissionDecision: Codable, Equatable, Sendable {
 public struct Response: Codable, Equatable, Sendable {
     public var version: Int
     public var decision: PermissionDecision?
+    /// Réponses à AskUserQuestion : texte de la question -> libellé(s) choisi(s) (virgule si multiSelect).
+    public var answers: [String: String]?
 
-    public init(decision: PermissionDecision?) {
+    public init(decision: PermissionDecision?, answers: [String: String]? = nil) {
         self.version = Envelope.currentVersion
         self.decision = decision
+        self.answers = answers
     }
 }
 
@@ -66,6 +88,10 @@ public enum HookEvent: String, Sendable, CaseIterable {
     case stop = "Stop"
     case subagentStop = "SubagentStop"
     case preCompact = "PreCompact"
+    /// Codex uniquement.
+    case interrupt = "Interrupt"
+    case postCompact = "PostCompact"
+    case subagentStart = "SubagentStart"
 }
 
 /// Vue typée du JSON d'un hook Claude Code. Tous les champs sont optionnels :
@@ -85,6 +111,9 @@ public struct HookPayload: Equatable, Sendable {
     public var toolName: String? { str("tool_name") }
     public var toolInput: JSONValue? { raw["tool_input"] }
     public var toolUseId: String? { str("tool_use_id") }
+    public var isAskUserQuestion: Bool { toolName == "AskUserQuestion" }
+    /// Outil de question de Codex (nom non confirmé par la doc des hooks) : notification seulement.
+    public var isCodexUserInputTool: Bool { toolName == "request_user_input" }
     public var prompt: String? { str("prompt") }
     public var message: String? { str("message") }
     public var notificationType: String? { str("notification_type") }

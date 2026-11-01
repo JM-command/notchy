@@ -1,15 +1,16 @@
 import Foundation
 import NotchyHooks
 
-// notchy-install [--settings <chemin>] [--bridge <chemin>] [--dry-run] [--uninstall]
-// Sans --settings, vise ~/.claude/settings.json : à ne lancer qu'avec l'accord de l'utilisateur.
+// notchy-install [--target claude|codex] [--settings <chemin>] [--bridge <chemin>] [--dry-run] [--uninstall]
+// Sans --settings, vise ~/.claude/settings.json (ou ~/.codex/hooks.json avec --target codex) : à ne lancer qu'avec l'accord de l'utilisateur.
 
 func fail(_ m: String) -> Never {
     FileHandle.standardError.write(Data((m + "\n").utf8))
     exit(1)
 }
 
-var settings = HookInstaller.defaultSettingsPath
+var settings: String?
+var target = HookTarget.claude
 var bridge: String?
 var dryRun = false
 var uninstall = false
@@ -20,17 +21,20 @@ while let a = args.first {
     switch a {
     case "--settings": guard let v = args.first else { fail("--settings attend un chemin") }; settings = v; args.removeFirst()
     case "--bridge": guard let v = args.first else { fail("--bridge attend un chemin") }; bridge = v; args.removeFirst()
+    case "--target":
+        guard let v = args.first, let t = HookTarget(rawValue: v) else { fail("--target attend claude ou codex") }
+        target = t; args.removeFirst()
     case "--dry-run": dryRun = true
     case "--uninstall": uninstall = true
     case "-h", "--help":
-        print("Usage : notchy-install [--settings <chemin>] [--bridge <chemin>] [--dry-run] [--uninstall]")
+        print("Usage : notchy-install [--target claude|codex] [--settings <chemin>] [--bridge <chemin>] [--dry-run] [--uninstall]")
         exit(0)
     default: fail("Option inconnue : \(a)")
     }
 }
 
 do {
-    let installer = HookInstaller(settingsPath: settings)
+    let installer = HookInstaller(settingsPath: settings, target: target)
     let report: InstallReport
     if uninstall {
         report = try installer.uninstall(dryRun: dryRun)

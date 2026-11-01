@@ -9,6 +9,20 @@ public struct InstallReport: Equatable, Sendable {
     public var resultingJSON: String
 }
 
+/// Agent dont on configure les hooks.
+public enum HookTarget: String, CaseIterable, Sendable {
+    case claude, codex
+
+    public var displayName: String { self == .claude ? "Claude Code" : "Codex" }
+    public var source: String { rawValue }
+    public var specs: [HookSettingsEditor.EventSpec] { self == .claude ? HookSettingsEditor.events : HookSettingsEditor.codexEvents }
+
+    /// ~/.claude/settings.json ou ~/.codex/hooks.json (jamais auth.json ni config.toml).
+    public var defaultPath: String {
+        NSString(string: self == .claude ? "~/.claude/settings.json" : "~/.codex/hooks.json").expandingTildeInPath
+    }
+}
+
 /// Lecture / sauvegarde / écriture atomique de settings.json autour de `HookSettingsEditor`.
 public struct HookInstaller {
     public static var defaultSettingsPath: String {
@@ -16,15 +30,17 @@ public struct HookInstaller {
     }
 
     public var settingsPath: String
+    public var target: HookTarget
     public var now: () -> Date
 
-    public init(settingsPath: String = HookInstaller.defaultSettingsPath, now: @escaping () -> Date = { Date() }) {
-        self.settingsPath = settingsPath
+    public init(settingsPath: String? = nil, target: HookTarget = .claude, now: @escaping () -> Date = { Date() }) {
+        self.settingsPath = settingsPath ?? target.defaultPath
+        self.target = target
         self.now = now
     }
 
     public func install(bridgePath: String, dryRun: Bool) throws -> InstallReport {
-        try run(dryRun: dryRun) { try HookSettingsEditor.install(into: &$0, command: HookSettingsEditor.command(forBridge: bridgePath)) }
+        try run(dryRun: dryRun) { try HookSettingsEditor.install(into: &$0, command: HookSettingsEditor.command(forBridge: bridgePath, source: target.source), specs: target.specs) }
     }
 
     public func uninstall(dryRun: Bool) throws -> InstallReport {

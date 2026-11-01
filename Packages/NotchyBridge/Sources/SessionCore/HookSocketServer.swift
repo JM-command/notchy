@@ -70,12 +70,19 @@ public final class HookSocketServer: @unchecked Sendable {
         else { return }
 
         let payload = envelope.hook
-        guard envelope.expectsResponse, payload.event == .permissionRequest else {
-            store.apply(payload, hookParentPid: envelope.hookParentPid)
+        let provider = envelope.provider
+        // Le bridge peut mentir sur expectsResponse : on revalide l'événement côté serveur.
+        guard envelope.expectsResponse, Envelope.needsResponse(payload, provider: provider) else {
+            store.apply(payload, hookParentPid: envelope.hookParentPid, provider: provider)
             return
         }
 
-        let ticket = store.beginPermission(payload, hookParentPid: envelope.hookParentPid)
+        if payload.event == .preToolUse {
+            handleQuestion(fd, payload, envelope)
+            return
+        }
+
+        let ticket = store.beginPermission(payload, hookParentPid: envelope.hookParentPid, provider: provider)
         // Si le bridge disparaît (Claude a été tué, ou l'utilisateur a répondu dans le terminal), on annule.
         let outcome = ticket.wait(timeout: permissionTimeout) { UnixSocket.peerClosed(fd) }
         switch outcome {
@@ -85,6 +92,22 @@ public final class HookSocketServer: @unchecked Sendable {
             }
         case .cancelled:
             store.cancel(requestId: ticket.id)  // sans effet si déjà annulée
+        }
+    }
+
+    private func handleQuestion(_ fd: Int32, _ payload: HookPayload, _ envelope: Envelope) {
+        // Questions illisibles : on traite l'événement comme un PreToolUse ordinaire, le bridge ne répond rien.
+        guard let ticket = store.beginQuestion(payload, hookParentPid: envelope.hookParentPid, provider: envelope.provider) else {
+            store.apply(payload, hookParentPid: envelope.hookParentPid, provider: envelope.provider)
+            return
+        }
+        switch ticket.wait(timeout: permissionTimeout, isAborted: { UnixSocket.peerClosed(fd) }) {
+        case .answered(let answers):
+            if let data = try? NotchyCodec.encodeLine(Response(decision: nil, answers: answers)) {
+                try? UnixSocket.writeAll(fd, data)
+            }
+        case .cancelled:
+            store.cancelQuestion(questionId: ticket.id)
         }
     }
 }

@@ -38,7 +38,7 @@ final class HookSettingsTests: XCTestCase {
         let changes = try HookSettingsEditor.install(into: &root, command: cmd)
         XCTAssertEqual(changes.count, HookSettingsEditor.events.count)
         XCTAssertEqual(commands(root, "Stop"), [ping, cmd])
-        XCTAssertEqual(commands(root, "PreToolUse"), ["bun validator.ts", cmd])
+        XCTAssertEqual(commands(root, "PreToolUse"), ["bun validator.ts", cmd, cmd])  // "*" + AskUserQuestion
         XCTAssertEqual(commands(root, "PreCompact"), [ping, cmd])
         XCTAssertEqual(commands(root, "PermissionRequest"), [cmd])
         XCTAssertEqual(root["model"] as? String, "opus")
@@ -69,7 +69,7 @@ final class HookSettingsTests: XCTestCase {
         var root = original
         try HookSettingsEditor.install(into: &root, command: HookSettingsEditor.command(forBridge: bridge))
         let changes = try HookSettingsEditor.uninstall(from: &root)
-        XCTAssertEqual(changes.count, HookSettingsEditor.events.count)
+        XCTAssertEqual(changes.count, Set(HookSettingsEditor.events.map(\.name)).count)
         XCTAssertTrue((root as NSDictionary).isEqual(original as NSDictionary))
     }
 
@@ -166,5 +166,50 @@ final class HookSettingsTests: XCTestCase {
         XCTAssertEqual(attrs[.posixPermissions] as? Int, 0o600)
         XCTAssertNotNil(try? FileManager.default.destinationOfSymbolicLink(atPath: link.path))
         XCTAssertTrue(try String(contentsOf: real).contains("notchy-bridge"))
+    }
+
+    // MARK: Questions interactives et Codex
+
+    func testAskUserQuestionHookIsBlockingWithLongTimeout() throws {
+        var root: [String: Any] = [:]
+        try HookSettingsEditor.install(into: &root, command: HookSettingsEditor.command(forBridge: bridge))
+        let groups = (root["hooks"] as! [String: Any])["PreToolUse"] as! [[String: Any]]
+        let ask = try XCTUnwrap(groups.first { ($0["matcher"] as? String) == "AskUserQuestion" })
+        XCTAssertEqual(((ask["hooks"] as! [[String: Any]])[0])["timeout"] as? Int, 130)
+        let star = try XCTUnwrap(groups.first { ($0["matcher"] as? String) == "*" })
+        XCTAssertEqual(((star["hooks"] as! [[String: Any]])[0])["timeout"] as? Int, 5)
+    }
+
+    func testLegacyInstallGetsQuestionHookWithoutDuplicates() throws {
+        var root: [String: Any] = ["hooks": ["PreToolUse": [["matcher": "*", "hooks": [["type": "command", "command": HookSettingsEditor.command(forBridge: bridge), "timeout": 5]]]]]]
+        let changes = try HookSettingsEditor.install(into: &root, command: HookSettingsEditor.command(forBridge: bridge))
+        XCTAssertEqual(changes.first { $0.event == "PreToolUse" }?.kind, .unchanged)
+        XCTAssertEqual(changes.first { $0.event == "PreToolUse (AskUserQuestion)" }?.kind, .added)
+        XCTAssertEqual(commands(root, "PreToolUse").count, 2)
+    }
+
+    func testCodexInstallUsesCodexSourceAndEvents() throws {
+        let existing: [String: Any] = ["hooks": ["Stop": [["hooks": [["type": "command", "command": "afplay x.mp3"]]]]]]
+        let p = dir.appendingPathComponent("hooks.json").path
+        try JSONSerialization.data(withJSONObject: existing).write(to: URL(fileURLWithPath: p))
+        let inst = HookInstaller(settingsPath: p, target: .codex)
+        let r = try inst.install(bridgePath: bridge, dryRun: false)
+        XCTAssertTrue(r.wrote)
+        XCTAssertNotNil(r.backupPath)
+        let root = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: p))) as! [String: Any]
+        let cmd = HookSettingsEditor.command(forBridge: bridge, source: "codex")
+        XCTAssertTrue(cmd.hasSuffix("--source codex"))
+        XCTAssertEqual(commands(root, "Stop"), ["afplay x.mp3", cmd])
+        XCTAssertEqual(commands(root, "PermissionRequest"), [cmd])
+        XCTAssertTrue(commands(root, "Notification").isEmpty, "Codex n'a pas de hook Notification")
+        XCTAssertEqual(commands(root, "PreToolUse"), [cmd], "pas de hook bloquant AskUserQuestion côté Codex")
+        let u = try inst.uninstall(dryRun: false)
+        XCTAssertTrue(u.wrote)
+        let after = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: p))) as! NSDictionary
+        XCTAssertTrue(after.isEqual(existing as NSDictionary))
+    }
+
+    func testCodexDefaultPathIsHooksJsonNeverAuth() {
+        XCTAssertTrue(HookTarget.codex.defaultPath.hasSuffix("/.codex/hooks.json"))
     }
 }

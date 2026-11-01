@@ -22,31 +22,50 @@ public struct HookChange: Equatable, Sendable {
 public enum HookSettingsEditor {
     public static let bridgeExecutableName = "notchy-bridge"
 
-    public struct EventSpec: Sendable {
+    public struct EventSpec: Sendable, Equatable {
         public let name: String
         public let matcher: String?
         public let timeout: Int
+        /// Libellé affiché (et clé unique) : `PreToolUse (AskUserQuestion)`.
+        public var label: String { matcher.map { m in m == "*" ? name : "\(name) (\(m))" } ?? name }
     }
 
-    /// Événements écoutés. Seul PermissionRequest attend une réponse : timeout du hook > attente du bridge (110 s).
+    /// Délai du hook bloquant > attente du bridge (110 s).
+    static let blockingTimeout = 130
+
+    /// Événements Claude Code écoutés. PermissionRequest et la question AskUserQuestion attendent une réponse.
     public static let events: [EventSpec] = [
         .init(name: "SessionStart", matcher: nil, timeout: 5),
         .init(name: "SessionEnd", matcher: nil, timeout: 5),
         .init(name: "UserPromptSubmit", matcher: nil, timeout: 5),
         .init(name: "PreToolUse", matcher: "*", timeout: 5),
+        .init(name: "PreToolUse", matcher: "AskUserQuestion", timeout: blockingTimeout),
         .init(name: "PostToolUse", matcher: "*", timeout: 5),
-        .init(name: "PermissionRequest", matcher: "*", timeout: 130),
+        .init(name: "PermissionRequest", matcher: "*", timeout: blockingTimeout),
         .init(name: "Notification", matcher: "*", timeout: 5),
         .init(name: "Stop", matcher: nil, timeout: 5),
         .init(name: "SubagentStop", matcher: nil, timeout: 5),
         .init(name: "PreCompact", matcher: "*", timeout: 5),
     ]
 
+    /// Événements Codex (hooks.json). SessionEnd et Interrupt : 1 s par défaut, 3 s max selon la doc.
+    /// Pas de Notification ; pas de réponse possible aux questions, donc pas de hook bloquant dédié.
+    public static let codexEvents: [EventSpec] = [
+        .init(name: "SessionStart", matcher: nil, timeout: 5),
+        .init(name: "SessionEnd", matcher: nil, timeout: 3),
+        .init(name: "UserPromptSubmit", matcher: nil, timeout: 5),
+        .init(name: "PreToolUse", matcher: "*", timeout: 5),
+        .init(name: "PostToolUse", matcher: "*", timeout: 5),
+        .init(name: "PermissionRequest", matcher: "*", timeout: blockingTimeout),
+        .init(name: "Stop", matcher: nil, timeout: 5),
+        .init(name: "Interrupt", matcher: nil, timeout: 3),
+    ]
+
     /// Commande complète pour un chemin de bridge (guillemets si le chemin contient des espaces).
-    public static func command(forBridge path: String) -> String {
+    public static func command(forBridge path: String, source: String = "claude") -> String {
         let needsQuote = path.contains { " \t'\"\\$`".contains($0) }
         let quoted = needsQuote ? "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'" : path
-        return quoted + " --source claude"
+        return quoted + " --source \(source)"
     }
 
     /// Vrai si la commande lance `notchy-bridge` (premier mot, guillemets simples ou doubles acceptés).
@@ -69,20 +88,30 @@ public enum HookSettingsEditor {
     // MARK: Installation
 
     @discardableResult
-    public static func install(into root: inout [String: Any], command: String) throws -> [HookChange] {
+    public static func install(into root: inout [String: Any], command: String,
+                               specs: [EventSpec] = HookSettingsEditor.events) throws -> [HookChange] {
         var hooks = try hooksDictionary(root)
         var changes: [HookChange] = []
 
-        for spec in events {
+        for spec in specs {
             var groups = try groupsArray(hooks[spec.name], event: spec.name)
             var found = false
             var kind = HookChangeKind.unchanged
+            var emptiedByUs: [Int] = []
 
             for gi in groups.indices {
                 guard var handlers = groups[gi]["hooks"] as? [Any] else { continue }
+                let sameMatcher = (groups[gi]["matcher"] as? String) == spec.matcher
+                // Entrée Notchy dans un groupe dont le matcher n'est plus voulu pour cet événement : retirée.
+                let wanted = specs.contains { $0.name == spec.name && $0.matcher == (groups[gi]["matcher"] as? String) }
+                let before = handlers.count
                 var hi = 0
                 while hi < handlers.count {
                     guard isNotchyHandler(handlers[hi]) else { hi += 1; continue }
+                    if !sameMatcher {
+                        if !wanted { handlers.remove(at: hi); kind = .updated; continue }
+                        hi += 1; continue
+                    }
                     if found { handlers.remove(at: hi); kind = .updated; continue }  // doublon
                     found = true
                     var h = handlers[hi] as! [String: Any]
@@ -96,7 +125,10 @@ public enum HookSettingsEditor {
                     hi += 1
                 }
                 groups[gi]["hooks"] = handlers
+                if handlers.isEmpty, before > 0 { emptiedByUs.append(gi) }
             }
+            // Groupes vidés par notre faute seulement : ceux de l'utilisateur ne sont jamais touchés.
+            for gi in emptiedByUs.reversed() { groups.remove(at: gi) }
 
             if !found {
                 var group: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": spec.timeout] as [String: Any]]]
@@ -105,7 +137,7 @@ public enum HookSettingsEditor {
                 kind = .added
             }
             hooks[spec.name] = groups
-            changes.append(HookChange(event: spec.name, kind: kind))
+            changes.append(HookChange(event: spec.label, kind: kind))
         }
         root["hooks"] = hooks
         return changes
