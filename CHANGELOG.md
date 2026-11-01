@@ -2,6 +2,15 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.7] - 2026-11-01 17:50
+
+### Phase 25 : À propos, mode démo et mise en page
+
+- **Ajouté**: Page À propos complète (auteur, dépôt, site, licence GPL-3.0, vie privée, crédits)
+- **Ajouté**: Mode démo Debug (`NOTCHY_DEMO=1`) avec données fictives, pour les captures du site
+- **Corrigé**: Onglet Chat plus haut que la notch ouverte, barre d'onglets rognée
+- **Corrigé**: Vue Capture plus large que la notch, boutons passés en icônes seules
+
 ## [0.11.6] - 2026-11-01 17:20
 
 ### Phase 24 : Chat cliquable
