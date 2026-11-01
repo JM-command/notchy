@@ -14,6 +14,7 @@ struct BoringHeader: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @ObservedObject var recording = RecordingMode.shared
     @Default(.moduleChat) private var chatEnabled
+    @Default(.moduleCapture) private var captureEnabled
     var body: some View {
         HStack(spacing: 0) {
             HStack {
@@ -35,6 +36,21 @@ struct BoringHeader: View {
 
             HStack(spacing: 4) {
                 if vm.notchState == .open {
+                    if captureEnabled {
+                        let selected = coordinator.currentView == .capture
+                        Button {
+                            withAnimation(.smooth) { coordinator.currentView = .capture }
+                        } label: {
+                            Image(systemName: "viewfinder")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(selected ? .white : .gray)
+                                .frame(width: 30, height: 26)
+                                .background(Capsule().fill(selected ? Color(nsColor: .secondarySystemFill) : .clear))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .help("Capture")
+                    }
                     if chatEnabled && coordinator.currentView != .chat {
                         Button {
                             withAnimation(.smooth) { coordinator.currentView = .chat }
