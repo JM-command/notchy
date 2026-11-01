@@ -69,3 +69,4 @@ Sparkle*private*
 build/
 DerivedData/
 build-release/
+build-*/
