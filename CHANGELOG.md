@@ -2,6 +2,14 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.11.1] - 2026-11-01 05:19
+
+### Phase 18 : Nouvelle icône
+
+- **Modifié**: Nouvelle icône : notch noire en relief avec anneau de quota et point de statut, trois cartes (capture, fichier, vidéo) qui dépassent, glyphes droits
+- **Modifié**: Script make-icon.swift réécrit pour générer cette icône (toutes les tailles de l'AppIconSet)
+- **Modifié**: Version 0.11.1 (build 1101)
+
 ## [0.11.0] - 2026-11-01 05:20
 
 ### Phase 17 : Export GIF de l'Enregistreur
