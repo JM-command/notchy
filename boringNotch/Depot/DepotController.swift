@@ -43,6 +43,7 @@ final class DepotController: ObservableObject {
         #if DEBUG
         // Les captures de test n'utilisent pas le vrai dépôt.
         if let path = ProcessInfo.processInfo.environment["NOTCHY_DEPOT_ROOT"] { return URL(fileURLWithPath: path, isDirectory: true) }
+        if DemoMode.isOn { return DemoMode.scratchRoot.appendingPathComponent("depot", isDirectory: true) }
         #endif
         return DepotStore.defaultRoot()
     }

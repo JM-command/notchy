@@ -168,7 +168,11 @@ final class CaptureModule: ObservableObject {
             date: Date(),
             image: NSImage(cgImage: cgImage, size: NSSize(width: size.width / scale, height: size.height / scale)),
             pixelSize: size, fileURL: url)
-        if mode == .image { copyImage(at: url) }
+        var copies = mode == .image
+        #if DEBUG
+        if DemoMode.isOn { copies = false }  // ne touche pas au presse-papiers de l'utilisateur
+        #endif
+        if copies { copyImage(at: url) }
         items.insert(item, at: 0)
         if items.count > Self.maxItems {
             items.suffix(from: Self.maxItems).forEach { try? FileManager.default.removeItem(at: $0.fileURL) }

@@ -152,14 +152,30 @@ struct AboutPage: View {
                 .padding(.vertical, 8)
                 .listRowBackground(Color.clear)
             }
+            Section("Auteur et liens") {
+                LabeledContent("Auteur") {
+                    Link("Jaime André", destination: URL(string: "https://github.com/JM-command")!)
+                }
+                LabeledContent("Code source") {
+                    Link("github.com/JM-command/notchy", destination: URL(string: "https://github.com/JM-command/notchy")!)
+                }
+                LabeledContent("Site") {
+                    Link("notchy.irixiagroup.ch", destination: URL(string: "https://notchy.irixiagroup.ch")!)
+                }
+            }
+            Section("Vie privée") {
+                HelpText("Aucune donnée n'est envoyée. Sessions, quotas, captures, enregistrements et fichiers du Dépôt restent sur ton Mac.")
+            }
             Section("Crédits") {
                 CreditRow(name: "Boring Notch", role: "Socle de l'app, fenêtre et animations de la notch", license: "GPL-3.0",
                           url: "https://github.com/TheBoredTeam/boring.notch")
                 CreditRow(name: "Ping Island", role: "Inspiration des sessions et des hooks", license: "Apache 2.0")
-                CreditRow(name: "Agent Burn", role: "Lecture des quotas et de l'usage", license: "MIT")
+                CreditRow(name: "Agent Burn", role: "Lecture des quotas et de l'usage (CLI embarquée)", license: "MIT")
+                CreditRow(name: "macshot", role: "Base du module Capture", license: "GPL-3.0")
+                HelpText("Idées seulement, sans code repris : RunCat, Presentify, CleanShot X, Tella. Analyses de référence réalisées avec REA.")
             }
             Section("Licence") {
-                HelpText("Notchy est un logiciel libre dérivé de Boring Notch, distribué sous licence GNU GPL v3. Tu peux l'étudier, le modifier et le redistribuer selon les termes de cette licence.")
+                HelpText("Notchy est un logiciel libre et open source dérivé de Boring Notch, distribué sous licence GNU GPL v3. Tu peux l'étudier, le modifier et le redistribuer selon les termes de cette licence.")
                 Link("Lire la licence GPL-3.0", destination: URL(string: "https://www.gnu.org/licenses/gpl-3.0.html")!)
             }
         }

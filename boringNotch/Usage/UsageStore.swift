@@ -64,6 +64,15 @@ final class UsageStore: ObservableObject {
 
     func start() {
         guard loop == nil else { return }
+        #if DEBUG
+        if DemoMode.isOn {
+            let demo = DemoMode.usage()
+            states = demo.states
+            journal = demo.journal
+            todayCost = demo.cost
+            return
+        }
+        #endif
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -79,6 +88,9 @@ final class UsageStore: ObservableObject {
 
     /// Ignoré si le dernier rafraîchissement date de moins de 60 s.
     func refresh() async {
+        #if DEBUG
+        if DemoMode.isOn { return }
+        #endif
         if let lastRefresh, Date().timeIntervalSince(lastRefresh) < Self.refreshInterval - 1 { return }
         guard !isRefreshing else { return }
         isRefreshing = true

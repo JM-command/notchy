@@ -90,7 +90,7 @@ struct ChatView: View {
                 Text("Mémoire").frame(width: 70, alignment: .trailing)
             }
             .font(.caption2).foregroundStyle(.secondary).padding(.bottom, 3)
-            let rows = model.snapshot?.processes ?? []
+            let rows = displayedProcesses
             ForEach(rows) { p in
                 HStack {
                     Text(p.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -108,6 +108,22 @@ struct ChatView: View {
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
+    }
+
+    private var displayedProcesses: [ProcessStat] {
+        let rows = model.snapshot?.processes ?? []
+        #if DEBUG
+        // Mode démo : noms génériques, pour ne pas montrer les vrais processus de la machine.
+        if DemoMode.isOn {
+            let names = ["Éditeur de code", "Navigateur", "Terminal", "Xcode", "Notchy", "Musique", "Notes", "Aperçu"]
+            return rows.enumerated().map { index, process in
+                var copy = process
+                copy.name = names[index % names.count]
+                return copy
+            }
+        }
+        #endif
+        return rows
     }
 
     // MARK: Formats

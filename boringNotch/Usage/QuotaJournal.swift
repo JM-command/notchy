@@ -16,6 +16,9 @@ enum QuotaJournal {
     }
 
     static func load() -> QuotaJournalData {
+        #if DEBUG
+        if DemoMode.isOn { return QuotaJournalData() }
+        #endif
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let url = fileURL, let data = try? Data(contentsOf: url),
@@ -25,6 +28,9 @@ enum QuotaJournal {
     }
 
     static func save(_ journal: QuotaJournalData) {
+        #if DEBUG
+        if DemoMode.isOn { return }
+        #endif
         guard let url = fileURL else { return }
         do {
             try FileManager.default.createDirectory(

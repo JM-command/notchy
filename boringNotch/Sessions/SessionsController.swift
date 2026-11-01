@@ -38,6 +38,13 @@ final class SessionsController: ObservableObject {
 
     func start() {
         guard server == nil else { return }
+        #if DEBUG
+        // Mode démo : jamais le socket réel, seulement un socket de test fourni par NOTCHY_SOCKET.
+        if DemoMode.isOn, (ProcessInfo.processInfo.environment[NotchyPaths.socketEnvVar] ?? "").isEmpty {
+            serverError = "Mode démo : NOTCHY_SOCKET requis"
+            return
+        }
+        #endif
         store.setEventHandler { [weak self] event in
             Task { @MainActor in self?.handle(event) }
         }

@@ -120,6 +120,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 for target in (Defaults[.showOnAllDisplays] ? Array(self?.viewModels.values ?? [:].values) : [self?.vm].compactMap { $0 }) { target.refreshOpenHeight() }
             }
         }
+        // Captures : ouvre un onglet par son nom, et choisit la vue Usage (general, claude, codex).
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.tab"), object: nil, queue: .main) { [weak self] note in
+            let name = note.userInfo?["name"] as? String ?? ""
+            let usage = note.userInfo?["usage"] as? String
+            Task { @MainActor in
+                let views: [String: NotchViews] = [
+                    "sessions": .sessions, "usage": .usage, "depot": .depot,
+                    "recorder": .recorder, "capture": .capture, "chat": .chat,
+                ]
+                guard let self, let view = views[name] else { return }
+                if let usage { UsageStore.shared.selection = usage }
+                self.coordinator.currentView = view
+                for target in (Defaults[.showOnAllDisplays] ? Array(self.viewModels.values) : [self.vm]) { target.refreshOpenHeight() }
+            }
+        }
         center.addObserver(forName: .init("ch.irixia.notchy.debug.depotTab"), object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 self?.coordinator.currentView = .depot
@@ -149,6 +164,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if let image = mode == "scroll" ? CaptureModule.demoScrollImage() : CaptureModule.demoImage(text: text, fontSize: CGFloat(Double(note.userInfo?["size"] as? String ?? "") ?? 56)) {
                     await CaptureModule.shared.ingest(image, mode: mode == "text" ? .text : .image)
                     if mask, let id = CaptureModule.shared.items.first?.id { await CaptureModule.shared.maskSensitive(id) }
+                }
+            }
+        }
+        // Capture de démonstration depuis un fichier image fourni (captures du site).
+        center.addObserver(forName: .init("ch.irixia.notchy.debug.captureFile"), object: nil, queue: .main) { note in
+            guard let path = note.userInfo?["path"] as? String else { return }
+            Task { @MainActor in
+                if let cg = NSImage(contentsOfFile: path)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    await CaptureModule.shared.ingest(cg, mode: .image)
                 }
             }
         }
