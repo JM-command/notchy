@@ -46,8 +46,8 @@ struct TabSelectionView: View {
     @Default(.moduleDepot) private var depotEnabled
     var body: some View {
         HStack(spacing: 0) {
-            // Capture vit à droite du header (BoringHeader), pas dans la barre.
-            ForEach(enabledTabs().filter { $0.view != .capture }) { tab in
+            // Capture et Chat vivent à droite du header (BoringHeader), pas dans la barre.
+            ForEach(enabledTabs().filter { $0.view != .capture && $0.view != .chat }) { tab in
                     TabButton(label: tab.label, icon: tab.icon, selected: coordinator.currentView == tab.view) {
                         withAnimation(.smooth) {
                             coordinator.currentView = tab.view

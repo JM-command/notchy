@@ -13,8 +13,13 @@ class SettingsWindowController: NSWindowController {
     static let shared = SettingsWindowController()
     
     private init() {
+        var height: CGFloat = 620
+        #if DEBUG
+        // Captures : NOTCHY_SETTINGS_HEIGHT agrandit la fenêtre pour montrer une page entière.
+        if let raw = ProcessInfo.processInfo.environment["NOTCHY_SETTINGS_HEIGHT"], let h = Double(raw) { height = CGFloat(h) }
+        #endif
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
+            contentRect: NSRect(x: 0, y: 0, width: 820, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false

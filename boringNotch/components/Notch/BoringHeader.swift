@@ -51,13 +51,16 @@ struct BoringHeader: View {
                         .buttonStyle(PlainButtonStyle())
                         .help("Capture")
                     }
-                    if chatEnabled && coordinator.currentView != .chat {
+                    if chatEnabled {
+                        let chatSelected = coordinator.currentView == .chat
                         Button {
                             withAnimation(.smooth) { coordinator.currentView = .chat }
                         } label: {
                             CatView(animator: CatController.shared.animator, height: 18)
-                                .padding(.horizontal, 4)
-                                .contentShape(Rectangle())
+                                .padding(.horizontal, 8)
+                                .frame(height: 26)
+                                .background(Capsule().fill(chatSelected ? Color(nsColor: .secondarySystemFill) : .clear))
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(PlainButtonStyle())
                         .padding(.trailing, 2)
