@@ -11,6 +11,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import RecorderCore
 import ScreenCaptureKit
 
 public final class ScreenRecorder: NSObject, @unchecked Sendable {
@@ -31,15 +32,18 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
     public struct Config: Sendable {
         public var displayID: CGDirectDisplayID
         public var outputURL: URL
-        public var microphone: Bool
+        public var audioMode: AudioSourceMode
+        /// Micro précis (nil : micro par défaut).
+        public var microphoneID: String?
         /// Fenêtres de l'app courante à garder dans la vidéo (la bulle caméra).
         public var keepWindowNumbers: [Int]
         public var framesPerSecond = 30
 
-        public init(displayID: CGDirectDisplayID, outputURL: URL, microphone: Bool, keepWindowNumbers: [Int]) {
+        public init(displayID: CGDirectDisplayID, outputURL: URL, audioMode: AudioSourceMode, microphoneID: String? = nil, keepWindowNumbers: [Int]) {
             self.displayID = displayID
             self.outputURL = outputURL
-            self.microphone = microphone
+            self.audioMode = audioMode
+            self.microphoneID = microphoneID
             self.keepWindowNumbers = keepWindowNumbers
         }
     }
@@ -63,6 +67,13 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
     private var timeOffset = CMTime.zero
     private var lastVideoPTS = CMTime.invalid
     private var failed = false
+    /// Mixage micro + son système en une seule piste AAC (sur `queue`).
+    private var mixer: AudioMixer?
+    private var audioOrigin = CMTime.invalid
+    private static let audioRate = 48_000
+    private static let audioChannels = 2
+    private static let micSource = 0
+    private static let systemSource = 1
 
     public func start(_ config: Config) async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -90,6 +101,12 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
         sc.pixelFormat = kCVPixelFormatType_32BGRA
         sc.showsCursor = true
         sc.queueDepth = 6
+        if config.audioMode.usesSystemAudio {
+            sc.capturesAudio = true
+            sc.excludesCurrentProcessAudio = true
+            sc.sampleRate = Self.audioRate
+            sc.channelCount = Self.audioChannels
+        }
 
         try FileManager.default.createDirectory(at: config.outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let writer = try AVAssetWriter(outputURL: config.outputURL, fileType: .mp4)
@@ -109,12 +126,15 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
         writer.add(video)
 
         var audio: AVAssetWriterInput?
-        if config.microphone {
+        var audioSources = Set<Int>()
+        if config.audioMode.usesMicrophone { audioSources.insert(Self.micSource) }
+        if config.audioMode.usesSystemAudio { audioSources.insert(Self.systemSource) }
+        if !audioSources.isEmpty {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVNumberOfChannelsKey: 1,
-                AVSampleRateKey: 44_100,
-                AVEncoderBitRateKey: 96_000,
+                AVNumberOfChannelsKey: Self.audioChannels,
+                AVSampleRateKey: Self.audioRate,
+                AVEncoderBitRateKey: 128_000,
             ])
             input.expectsMediaDataInRealTime = true
             if writer.canAdd(input) { writer.add(input); audio = input }
@@ -134,12 +154,17 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
             timeOffset = .zero
             lastVideoPTS = .invalid
             failed = false
+            audioOrigin = .invalid
+            mixer = audio == nil ? nil : AudioMixer(sources: audioSources, channels: Self.audioChannels)
         }
 
         let stream = SCStream(filter: filter, configuration: sc, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        if config.audioMode.usesSystemAudio, audio != nil {
+            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+        }
         self.stream = stream
-        if config.microphone, audio != nil { try startMicrophone() }
+        if config.audioMode.usesMicrophone, audio != nil { try startMicrophone(deviceID: config.microphoneID) }
         try await stream.startCapture()
         startFilterRefresh(display: display)
     }
@@ -169,6 +194,7 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
         self.stream = nil
 
         let (writer, started): (AVAssetWriter?, Bool) = queue.sync {
+            flushAudio(force: true)
             videoInput?.markAsFinished()
             audioInput?.markAsFinished()
             return (self.writer, sessionStarted)
@@ -206,6 +232,7 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
             writer = nil
             videoInput = nil
             audioInput = nil
+            mixer = nil
         }
         config = nil
     }
@@ -237,13 +264,22 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
 
     // MARK: Micro
 
-    private func startMicrophone() throws {
-        guard let device = AVCaptureDevice.default(for: .audio) else { return }
+    private func startMicrophone(deviceID: String?) throws {
+        guard let device = deviceID.flatMap({ AVCaptureDevice(uniqueID: $0) }) ?? AVCaptureDevice.default(for: .audio) else { return }
         let session = AVCaptureSession()
         let input = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(input) else { return }
         session.addInput(input)
         let output = AVCaptureAudioDataOutput()
+        output.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: Self.audioRate,
+            AVNumberOfChannelsKey: Self.audioChannels,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsNonInterleaved: false,
+            AVLinearPCMIsBigEndianKey: false,
+        ]
         output.setSampleBufferDelegate(self, queue: queue)
         guard session.canAddOutput(output) else { return }
         session.addOutput(output)
@@ -263,6 +299,7 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
         if !sessionStarted {
             writer.startSession(atSourceTime: pts)
             sessionStarted = true
+            audioOrigin = pts
         }
         if resumePending {
             // Recale : la première image après la pause suit la dernière écrite à un intervalle d'image.
@@ -280,13 +317,93 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
         }
     }
 
-    private func handleAudio(_ sample: CMSampleBuffer) {
-        guard !failed, sessionStarted, !paused, !resumePending, let writer, let audio = audioInput,
-              writer.status == .writing, audio.isReadyForMoreMediaData else { return }
+    /// Pose les échantillons d'une source dans le mixeur, à leur position sur la ligne de temps vidéo.
+    private func handleAudio(_ sample: CMSampleBuffer, source: Int) {
+        guard !failed, sessionStarted, !paused, !resumePending, mixer != nil, audioOrigin.isValid else { return }
         let pts = CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(sample), timeOffset)
-        if lastVideoPTS.isValid, CMTimeCompare(pts, .zero) < 0 { return }
-        guard let shifted = retime(sample, to: pts) else { return }
-        audio.append(shifted)
+        let seconds = CMTimeGetSeconds(CMTimeSubtract(pts, audioOrigin))
+        guard seconds > -0.05, let samples = Self.interleavedFloats(from: sample, channels: Self.audioChannels) else { return }
+        let frame = max(0, Int((seconds * Double(Self.audioRate)).rounded()))
+        mixer?.add(source: source, startFrame: frame, samples: samples)
+        flushAudio(force: false)
+    }
+
+    private func flushAudio(force: Bool) {
+        guard var current = mixer else { return }
+        defer { mixer = current }
+        guard let block = current.drain(force: force), writer?.status == .writing, let audio = audioInput,
+              audio.isReadyForMoreMediaData,
+              let buffer = Self.makeSampleBuffer(block.samples, startFrame: block.startFrame, origin: audioOrigin,
+                                                 channels: Self.audioChannels, rate: Self.audioRate) else { return }
+        audio.append(buffer)
+    }
+
+    /// Convertit un tampon audio (entrelacé ou non, Float32) en Float32 entrelacé à `channels` canaux.
+    private static func interleavedFloats(from sample: CMSampleBuffer, channels: Int) -> [Float]? {
+        guard let format = CMSampleBufferGetFormatDescription(sample),
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
+              asbd.mFormatID == kAudioFormatLinearPCM, asbd.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+              asbd.mBitsPerChannel == 32 else { return nil }
+        let frames = CMSampleBufferGetNumSamples(sample)
+        guard frames > 0 else { return nil }
+        var sizeNeeded = 0
+        CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            sample, bufferListSizeNeededOut: &sizeNeeded, bufferListOut: nil, bufferListSize: 0,
+            blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, blockBufferOut: nil)
+        guard sizeNeeded > 0 else { return nil }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: sizeNeeded, alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        let list = raw.bindMemory(to: AudioBufferList.self, capacity: 1)
+        var block: CMBlockBuffer?
+        let status = CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            sample, bufferListSizeNeededOut: nil, bufferListOut: list, bufferListSize: sizeNeeded,
+            blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,
+            blockBufferOut: &block)
+        guard status == noErr else { return nil }
+        let buffers = UnsafeMutableAudioBufferListPointer(list)
+        let sourceChannels = Int(asbd.mChannelsPerFrame)
+        let nonInterleaved = asbd.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+        var out = [Float](repeating: 0, count: frames * channels)
+        func value(_ frame: Int, _ channel: Int) -> Float {
+            let c = min(channel, sourceChannels - 1)
+            if nonInterleaved {
+                guard c < buffers.count, let data = buffers[c].mData?.assumingMemoryBound(to: Float.self) else { return 0 }
+                return data[frame]
+            }
+            guard let data = buffers[0].mData?.assumingMemoryBound(to: Float.self) else { return 0 }
+            return data[frame * sourceChannels + c]
+        }
+        for f in 0..<frames {
+            for c in 0..<channels { out[f * channels + c] = value(f, c) }
+        }
+        return out
+    }
+
+    private static func makeSampleBuffer(_ samples: [Float], startFrame: Int, origin: CMTime, channels: Int, rate: Int) -> CMSampleBuffer? {
+        let frames = samples.count / channels
+        guard frames > 0 else { return nil }
+        var asbd = AudioStreamBasicDescription(
+            mSampleRate: Float64(rate), mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: UInt32(4 * channels), mFramesPerPacket: 1, mBytesPerFrame: UInt32(4 * channels),
+            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
+        var format: CMAudioFormatDescription?
+        guard CMAudioFormatDescriptionCreate(allocator: nil, asbd: &asbd, layoutSize: 0, layout: nil, magicCookieSize: 0,
+                                             magicCookie: nil, extensions: nil, formatDescriptionOut: &format) == noErr,
+              let format else { return nil }
+        let byteCount = samples.count * 4
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: byteCount, blockAllocator: nil,
+                                                 customBlockSource: nil, offsetToData: 0, dataLength: byteCount, flags: 0,
+                                                 blockBufferOut: &block) == noErr, let block else { return nil }
+        let copied = samples.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: byteCount) }
+        guard copied == noErr else { return nil }
+        let pts = CMTimeAdd(origin, CMTime(value: CMTimeValue(startFrame), timescale: CMTimeScale(rate)))
+        var buffer: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: frames,
+            presentationTimeStamp: pts, packetDescriptions: nil, sampleBufferOut: &buffer) == noErr else { return nil }
+        return buffer
     }
 
     private func retime(_ sample: CMSampleBuffer, to time: CMTime) -> CMSampleBuffer? {
@@ -306,8 +423,12 @@ public final class ScreenRecorder: NSObject, @unchecked Sendable {
 
 extension ScreenRecorder: SCStreamOutput, SCStreamDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
     public func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sampleBuffer.isValid else { return }
-        handleVideo(sampleBuffer)
+        guard sampleBuffer.isValid else { return }
+        switch type {
+        case .screen: handleVideo(sampleBuffer)
+        case .audio: handleAudio(sampleBuffer, source: Self.systemSource)
+        default: break
+        }
     }
 
     public func stream(_ stream: SCStream, didStopWithError error: Error) {
@@ -315,6 +436,6 @@ extension ScreenRecorder: SCStreamOutput, SCStreamDelegate, AVCaptureAudioDataOu
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        handleAudio(sampleBuffer)
+        handleAudio(sampleBuffer, source: Self.micSource)
     }
 }

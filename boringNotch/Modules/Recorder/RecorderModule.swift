@@ -40,6 +40,8 @@ final class RecorderModule: ObservableObject {
     @Published private(set) var gifError: String?
     /// Problème d'autorisation écran en cours (vue d'échec avec boutons Réglages / Réessayer).
     @Published private(set) var screenIssue: ScreenIssue?
+    @Published private(set) var cameras: [DeviceInfo] = []
+    @Published private(set) var microphones: [DeviceInfo] = []
     /// Vrai pour un enregistrement lancé en mode GIF : le MP4 n'est qu'un fichier temporaire.
     @Published private(set) var gifOnly = false
     @Published var settings: RecorderSettings {
@@ -76,11 +78,48 @@ final class RecorderModule: ObservableObject {
         engine.onFailure = { [weak self] message in
             Task { @MainActor in self?.handleFailure(message) }
         }
+        refreshDevices()
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshDevices() }
+            }
+        }
         activeObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.recheckScreenPermission() }
+            Task { @MainActor in
+                self?.recheckScreenPermission()
+                self?.refreshDevices()
+            }
         }
+    }
+
+    func refreshDevices() {
+        cameras = RecorderDevices.cameras()
+        microphones = RecorderDevices.microphones()
+    }
+
+    /// Valeur du menu caméra : "none", "default" ou l'identifiant du périphérique.
+    var cameraTag: String {
+        get { DeviceSelection.tag(enabled: settings.cameraEnabled, id: settings.cameraID) }
+        set {
+            let choice = DeviceSelection.decode(tag: newValue)
+            settings.cameraEnabled = choice.enabled
+            if choice.enabled { settings.cameraID = choice.id }
+        }
+    }
+
+    var microphoneTag: String {
+        get { settings.microphoneID ?? DeviceSelection.defaultTag }
+        set { settings.microphoneID = DeviceSelection.decode(tag: newValue).id }
+    }
+
+    var cameraTitle: String {
+        DeviceSelection.title(forTag: cameraTag, in: cameras, none: "Aucune caméra", fallback: "Caméra par défaut")
+    }
+
+    var microphoneTitle: String {
+        DeviceSelection.title(forTag: microphoneTag, in: microphones, none: "Aucun", fallback: "Micro par défaut")
     }
 
     var isActive: Bool { state.isActive }
@@ -158,23 +197,38 @@ final class RecorderModule: ObservableObject {
             failScreen(.denied)
             return
         }
+        refreshDevices()
+        var notices: [String] = []
         var useCamera = settings.cameraEnabled
-        if useCamera, !(await RecorderPermissions.requestCamera()) {
-            useCamera = false
-            notice = "Caméra refusée : enregistrement sans bulle. Autorise-la dans Réglages Système."
+        var cameraID: String?
+        if useCamera {
+            let resolved = DeviceSelection.resolve(selectedID: settings.cameraID, available: cameras.map(\.id))
+            cameraID = resolved.id
+            if resolved.fellBack { notices.append("Caméra choisie introuvable : caméra par défaut utilisée.") }
+            if !(await RecorderPermissions.requestCamera()) {
+                useCamera = false
+                notices.append("Caméra refusée : enregistrement sans bulle. Autorise-la dans Réglages Système.")
+            }
         }
-        var useMic = settings.microphoneEnabled && !asGif
-        if useMic, !(await RecorderPermissions.requestMicrophone()) {
-            useMic = false
-            notice = "Micro refusé : enregistrement sans son. Autorise-le dans Réglages Système."
+        var audioMode = asGif ? AudioSourceMode.none : settings.audioMode
+        var micID: String?
+        if audioMode.usesMicrophone {
+            let resolved = DeviceSelection.resolve(selectedID: settings.microphoneID, available: microphones.map(\.id))
+            micID = resolved.id
+            if resolved.fellBack { notices.append("Micro choisi introuvable : micro par défaut utilisé.") }
+            if !(await RecorderPermissions.requestMicrophone()) {
+                audioMode = audioMode.withoutMicrophone
+                notices.append("Micro refusé : enregistrement sans micro. Autorise-le dans Réglages Système.")
+            }
         }
+        notice = notices.isEmpty ? nil : notices.joined(separator: " ")
         guard state == .preparing else { return }
 
         let screen = Self.targetScreen()
         var keep: [Int] = []
         if useCamera {
             do {
-                try bubble.show(size: settings.bubbleSize, mirror: settings.mirror, on: screen)
+                try bubble.show(size: settings.bubbleSize, mirror: settings.mirror, on: screen, deviceID: cameraID)
                 try? await Task.sleep(for: .milliseconds(450))
                 if settings.bubbleInVideo, let number = bubble.windowNumber { keep = [number] }
             } catch {
@@ -186,7 +240,7 @@ final class RecorderModule: ObservableObject {
         let url = asGif ? Self.temporaryVideoURL() : RecorderOutput.nextURL(settings: settings)
         let displayID = (screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
         do {
-            try await engine.start(.init(displayID: displayID, outputURL: url, microphone: useMic, keepWindowNumbers: keep))
+            try await engine.start(.init(displayID: displayID, outputURL: url, audioMode: audioMode, microphoneID: micID, keepWindowNumbers: keep))
         } catch {
             bubble.hide()
             let ns = error as NSError

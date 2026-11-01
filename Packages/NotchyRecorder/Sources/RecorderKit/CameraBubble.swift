@@ -30,9 +30,10 @@ public final class CameraBubble {
     /// Numéro de fenêtre pour retrouver la bulle dans la liste SCWindow.
     public var windowNumber: Int? { panel.map { $0.windowNumber } }
 
-    public func show(size: BubbleSize, mirror: Bool, on screen: NSScreen?) throws {
+    public func show(size: BubbleSize, mirror: Bool, on screen: NSScreen?, deviceID: String? = nil) throws {
         if isVisible { apply(size: size, mirror: mirror); return }
-        guard let device = AVCaptureDevice.default(for: .video) ?? AVCaptureDevice.default(.external, for: .video, position: .unspecified) else {
+        guard let device = deviceID.flatMap({ AVCaptureDevice(uniqueID: $0) }) ?? AVCaptureDevice.default(for: .video)
+                ?? AVCaptureDevice.default(.external, for: .video, position: .unspecified) else {
             throw BubbleError.noCamera
         }
         let session = AVCaptureSession()

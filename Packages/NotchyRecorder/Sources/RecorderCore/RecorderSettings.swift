@@ -34,12 +34,18 @@ public struct RecorderSettings: Codable, Equatable, Sendable {
     public var mirror = true
     /// La bulle apparaît dans la vidéo. Sinon elle est exclue du flux.
     public var bubbleInVideo = true
-    public var microphoneEnabled = false
+    /// Source du son : aucun, micro, son de l'ordinateur ou les deux.
+    public var audioMode: AudioSourceMode = .none
+    /// Identifiants des périphériques choisis (nil : défaut du système). `cameraEnabled` faux = aucune caméra.
+    public var cameraID: String?
+    public var microphoneID: String?
     /// Dossier de sortie personnalisé (nil : ~/Movies/Notchy).
     public var customFolderPath: String?
     /// Réglages par défaut de l'export GIF.
     public var gifFPS: GifFPS = .fifteen
     public var gifWidth: GifWidth = .w720
+
+    private enum LegacyKeys: String, CodingKey { case microphoneEnabled }
 
     public init() {}
 
@@ -50,7 +56,13 @@ public struct RecorderSettings: Codable, Equatable, Sendable {
         bubbleSize = try c.decodeIfPresent(BubbleSize.self, forKey: .bubbleSize) ?? bubbleSize
         mirror = try c.decodeIfPresent(Bool.self, forKey: .mirror) ?? mirror
         bubbleInVideo = try c.decodeIfPresent(Bool.self, forKey: .bubbleInVideo) ?? bubbleInVideo
-        microphoneEnabled = try c.decodeIfPresent(Bool.self, forKey: .microphoneEnabled) ?? microphoneEnabled
+        if let mode = try c.decodeIfPresent(AudioSourceMode.self, forKey: .audioMode) {
+            audioMode = mode
+        } else if try decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(Bool.self, forKey: .microphoneEnabled) == true {
+            audioMode = .microphone
+        }
+        cameraID = try c.decodeIfPresent(String.self, forKey: .cameraID)
+        microphoneID = try c.decodeIfPresent(String.self, forKey: .microphoneID)
         customFolderPath = try c.decodeIfPresent(String.self, forKey: .customFolderPath)
         gifFPS = try c.decodeIfPresent(GifFPS.self, forKey: .gifFPS) ?? gifFPS
         gifWidth = try c.decodeIfPresent(GifWidth.self, forKey: .gifWidth) ?? gifWidth

@@ -81,7 +81,9 @@ final class RecorderCoreTests: XCTestCase {
     func testSettingsCodableAndSizes() throws {
         var s = RecorderSettings()
         s.bubbleSize = .large
-        s.microphoneEnabled = true
+        s.audioMode = .both
+        s.cameraID = "cam-1"
+        s.microphoneID = "mic-2"
         let back = try JSONDecoder().decode(RecorderSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(back, s)
         XCTAssertLessThan(BubbleSize.small.diameter, BubbleSize.medium.diameter)
@@ -136,6 +138,80 @@ final class RecorderCoreTests: XCTestCase {
         XCTAssertEqual(s.bubbleSize, .large)
         XCTAssertEqual(s.gifFPS, .fifteen)
         XCTAssertEqual(s.gifWidth, .w720)
+        XCTAssertEqual(s.audioMode, .microphone)
+        XCTAssertNil(s.cameraID)
+    }
+
+    func testSettingsOldJSONWithoutMicrophone() throws {
+        let s = try JSONDecoder().decode(RecorderSettings.self, from: Data(#"{"microphoneEnabled":false}"#.utf8))
+        XCTAssertEqual(s.audioMode, .none)
+    }
+
+    func testAudioModes() {
+        XCTAssertTrue(AudioSourceMode.both.usesMicrophone && AudioSourceMode.both.usesSystemAudio)
+        XCTAssertFalse(AudioSourceMode.system.usesMicrophone)
+        XCTAssertFalse(AudioSourceMode.none.usesSystemAudio)
+        XCTAssertEqual(AudioSourceMode.both.withoutMicrophone, .system)
+        XCTAssertEqual(AudioSourceMode.microphone.withoutMicrophone, .none)
+        XCTAssertEqual(AudioSourceMode.system.withoutMicrophone, .system)
+    }
+
+    func testDeviceFallback() {
+        XCTAssertEqual(DeviceSelection.resolve(selectedID: nil, available: ["a"]), DeviceResolution(id: nil, fellBack: false))
+        XCTAssertEqual(DeviceSelection.resolve(selectedID: "a", available: ["a", "b"]), DeviceResolution(id: "a", fellBack: false))
+        XCTAssertEqual(DeviceSelection.resolve(selectedID: "z", available: ["a"]), DeviceResolution(id: nil, fellBack: true))
+    }
+
+    func testDeviceTags() {
+        XCTAssertEqual(DeviceSelection.tag(enabled: false, id: "a"), "none")
+        XCTAssertEqual(DeviceSelection.tag(enabled: true, id: nil), "default")
+        XCTAssertEqual(DeviceSelection.tag(enabled: true, id: "a"), "a")
+        XCTAssertEqual(DeviceSelection.decode(tag: "none").enabled, false)
+        XCTAssertEqual(DeviceSelection.decode(tag: "default").id, nil)
+        XCTAssertEqual(DeviceSelection.decode(tag: "a").id, "a")
+        let devices = [DeviceInfo(id: "a", name: "FaceTime")]
+        XCTAssertEqual(DeviceSelection.title(forTag: "a", in: devices, none: "Aucune", fallback: "Défaut"), "FaceTime")
+        XCTAssertTrue(DeviceSelection.title(forTag: "zz", in: devices, none: "Aucune", fallback: "Défaut").contains("introuvable"))
+    }
+
+    func testMixerSumsAndClips() {
+        var m = AudioMixer(sources: [0, 1], channels: 1)
+        m.add(source: 0, startFrame: 0, samples: [0.25, 0.5, 0.9])
+        XCTAssertNil(m.drain())
+        m.add(source: 1, startFrame: 0, samples: [0.25, 0.5, 0.9])
+        let out = m.drain()
+        XCTAssertEqual(out?.startFrame, 0)
+        XCTAssertEqual(out?.samples, [0.5, 1, 1])
+        XCTAssertNil(m.drain())
+    }
+
+    func testMixerSingleSourceFlushesImmediately() {
+        var m = AudioMixer(sources: [1], channels: 2)
+        m.add(source: 1, startFrame: 10, samples: [0.1, 0.1, 0.2, 0.2])
+        let out = m.drain(force: false)
+        XCTAssertEqual(out?.samples.count, 24)
+        XCTAssertEqual(out?.startFrame, 0)
+        XCTAssertEqual(m.flushedFrame, 12)
+    }
+
+    func testMixerSilentSourceDoesNotBlock() {
+        var m = AudioMixer(sources: [0, 1], channels: 1, maxLag: 100)
+        m.add(source: 0, startFrame: 0, samples: [Float](repeating: 0.1, count: 500))
+        let out = m.drain()
+        XCTAssertEqual(out?.samples.count, 400)
+        let rest = m.drain(force: true)
+        XCTAssertEqual(rest?.startFrame, 400)
+        XCTAssertEqual(rest?.samples.count, 100)
+    }
+
+    func testMixerDropsLateSamples() {
+        var m = AudioMixer(sources: [0], channels: 1)
+        m.add(source: 0, startFrame: 0, samples: [0.1, 0.1, 0.1, 0.1])
+        _ = m.drain()
+        m.add(source: 0, startFrame: 2, samples: [0.5, 0.5, 0.5, 0.5])
+        let out = m.drain()
+        XCTAssertEqual(out?.startFrame, 4)
+        XCTAssertEqual(out?.samples, [0.5, 0.5])
     }
 
     func testScreenPermissionError() {

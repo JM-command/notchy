@@ -56,8 +56,8 @@ struct RecorderView: View {
                 .help("Enregistrer directement en GIF (\(gifShortcutText))")
             }
             VStack(alignment: .leading, spacing: 8) {
-                toggle("Bulle caméra", "camera.fill", $module.settings.cameraEnabled)
-                toggle("Micro", "mic.fill", $module.settings.microphoneEnabled)
+                cameraMenu
+                audioMenu
                 if module.settings.cameraEnabled {
                     HStack(spacing: 6) {
                         Picker("", selection: $module.settings.bubbleSize) {
@@ -72,6 +72,50 @@ struct RecorderView: View {
                 Text(notice).font(.caption).foregroundStyle(.secondary).frame(maxWidth: 160, alignment: .leading)
             }
         }
+    }
+
+    private var cameraMenu: some View {
+        Menu {
+            Picker("Caméra", selection: Binding(get: { module.cameraTag }, set: { module.cameraTag = $0 })) {
+                Text("Aucune caméra").tag(DeviceSelection.noneTag)
+                Text("Caméra par défaut").tag(DeviceSelection.defaultTag)
+                ForEach(module.cameras) { Text($0.name).tag($0.id) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            chip(module.cameraTitle, module.settings.cameraEnabled ? "camera.fill" : "camera", active: module.settings.cameraEnabled)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .onAppear { module.refreshDevices() }
+    }
+
+    private var audioMenu: some View {
+        Menu {
+            Picker("Source", selection: $module.settings.audioMode) {
+                ForEach(AudioSourceMode.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            if module.settings.audioMode.usesMicrophone {
+                Divider()
+                Picker("Micro", selection: Binding(get: { module.microphoneTag }, set: { module.microphoneTag = $0 })) {
+                    Text("Micro par défaut").tag(DeviceSelection.defaultTag)
+                    ForEach(module.microphones) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.inline)
+            }
+        } label: {
+            let mode = module.settings.audioMode
+            chip(mode == .microphone ? module.microphoneTitle : mode.title,
+                 mode == .none ? "mic.slash" : (mode == .system ? "speaker.wave.2.fill" : "mic.fill"), active: mode != .none)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+    }
+
+    private func chip(_ title: String, _ symbol: String, active: Bool) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.system(size: 11, weight: .medium)).lineLimit(1).truncationMode(.tail).frame(maxWidth: 150, alignment: .leading).fixedSize()
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(Capsule().fill(active ? Color.accentColor.opacity(0.85) : Color.white.opacity(0.1)))
     }
 
     private func toggle(_ title: String, _ symbol: String, _ binding: Binding<Bool>) -> some View {

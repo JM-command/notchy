@@ -29,7 +29,14 @@ struct RecorderPage: View {
                 HelpText("Distinct du Mode enregistrement (Option+R) qui masque la notch. Le raccourci GIF enregistre, convertit, puis met le MP4 temporaire à la corbeille.")
             }
             Section("Bulle caméra") {
-                Toggle("Afficher la bulle caméra", isOn: $module.settings.cameraEnabled)
+                Picker("Caméra", selection: Binding(get: { module.cameraTag }, set: { module.cameraTag = $0 })) {
+                    Text("Aucune caméra").tag(DeviceSelection.noneTag)
+                    Text("Caméra par défaut").tag(DeviceSelection.defaultTag)
+                    ForEach(module.cameras) { Text($0.name).tag($0.id) }
+                    if let id = module.settings.cameraID, !module.cameras.contains(where: { $0.id == id }) {
+                        Text("Caméra introuvable").tag(id)
+                    }
+                }
                 Picker("Taille", selection: $module.settings.bubbleSize) {
                     ForEach(BubbleSize.allCases) { Text($0.title).tag($0) }
                 }
@@ -39,7 +46,19 @@ struct RecorderPage: View {
                 HelpText("La bulle est une fenêtre flottante que tu déplaces à la souris. Les autres fenêtres de Notchy ne sont jamais enregistrées.")
             }
             Section("Son") {
-                Toggle("Enregistrer le micro", isOn: $module.settings.microphoneEnabled)
+                Picker("Source", selection: $module.settings.audioMode) {
+                    ForEach(AudioSourceMode.allCases) { Text($0.title).tag($0) }
+                }
+                if module.settings.audioMode.usesMicrophone {
+                    Picker("Micro", selection: Binding(get: { module.microphoneTag }, set: { module.microphoneTag = $0 })) {
+                        Text("Micro par défaut").tag(DeviceSelection.defaultTag)
+                        ForEach(module.microphones) { Text($0.name).tag($0.id) }
+                        if let id = module.settings.microphoneID, !module.microphones.contains(where: { $0.id == id }) {
+                            Text("Micro introuvable").tag(id)
+                        }
+                    }
+                }
+                HelpText("Le son de l'ordinateur exclut celui de Notchy. Micro et ordinateur sont mixés dans une seule piste AAC stéréo. Si un périphérique choisi disparaît, le défaut du système est utilisé. Le GIF direct n'enregistre jamais de son.")
             }
             Section("GIF") {
                 Picker("Images par seconde", selection: $module.settings.gifFPS) {
@@ -70,6 +89,7 @@ struct RecorderPage: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { module.refreshDevices() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             permissions = Self.currentPermissions()
         }
