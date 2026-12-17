@@ -50,16 +50,18 @@ private struct SessionRow: View {
             Circle().fill(Self.color(session.state)).frame(width: 8, height: 8).padding(.top, 5)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(session.projectName).font(.headline).lineLimit(1)
-                    ProviderBadge(provider: session.provider)
-                    Text(Self.label(session)).font(.caption).foregroundStyle(.secondary)
+                    Text(Self.title(session)).font(.headline).lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 0)
+                    ProviderBadge(provider: session.provider)
                 }
+                Text("\(session.projectName) · \(Self.label(session))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if session.provider == .codex, session.state == .waitingInput {
                     Text("Codex attend une réponse : à donner dans son terminal.")
                         .font(.caption).foregroundStyle(.orange)
                 }
-                if let message = session.lastMessage, !message.isEmpty {
+                // Les notifications (« Claude needs your permission ») doublent le statut : on ne les affiche pas.
+                if let message = session.lastMessage, !message.isEmpty, !session.lastMessageIsNotification {
                     Text(message).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
@@ -86,12 +88,22 @@ private struct SessionRow: View {
         }
     }
 
+    /// Titre concret : ta dernière demande à cette session, sinon le dossier.
+    static func title(_ session: Session) -> String {
+        let prompt = (session.lastUserPrompt ?? "")
+            .components(separatedBy: .newlines).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        return prompt.isEmpty ? session.projectName : prompt
+    }
+
     static func label(_ session: Session) -> String {
         switch session.state {
         case .idle: return "Au repos"
-        case .working: return session.currentTool.map { "Travaille · \($0)" } ?? "Travaille"
-        case .waitingPermission: return "Attend une permission"
-        case .waitingInput: return "Attend votre réponse"
+        case .working:
+            guard let tool = session.currentTool else { return "Travaille" }
+            return "Travaille · " + PermissionCard.title(tool).replacingOccurrences(of: "Veut ", with: "")
+        case .waitingPermission: return "Attend ta permission"
+        case .waitingInput: return "Attend ta réponse"
         }
     }
 }
@@ -106,13 +118,16 @@ private struct PermissionCard: View {
                 Image(systemName: "lock.shield.fill").foregroundStyle(.orange)
                 Text(session?.projectName ?? "Session").font(.headline).lineLimit(1)
                 ProviderBadge(provider: request.provider)
-                Text(request.toolName ?? "Outil").font(.caption).foregroundStyle(.secondary)
+                Text(Self.title(request.toolName)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            Text(Self.summary(request.toolInput))
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
+            let summary = Self.summary(request.toolInput)
+            if !summary.isEmpty {
+                Text(summary)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
             HStack {
                 Spacer()
                 Button("Refuser") { SessionsController.shared.resolve(request, allow: false) }
@@ -128,10 +143,28 @@ private struct PermissionCard: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.6), lineWidth: 1))
     }
 
+    /// Libellé lisible de l'outil : « Bash » -> « Veut lancer une commande », outils MCP raccourcis.
+    static func title(_ tool: String?) -> String {
+        guard let tool, !tool.isEmpty else { return "Demande une permission" }
+        switch tool {
+        case "Bash": return "Veut lancer une commande"
+        case "Edit", "MultiEdit": return "Veut modifier un fichier"
+        case "Write": return "Veut écrire un fichier"
+        case "Read": return "Veut lire un fichier"
+        case "WebFetch": return "Veut ouvrir une page web"
+        case "WebSearch": return "Veut chercher sur le web"
+        default:
+            // mcp__serveur__outil -> « serveur · outil »
+            let parts = tool.components(separatedBy: "__").filter { !$0.isEmpty }
+            if parts.first == "mcp", parts.count >= 3 { return "\(parts[1]) · \(parts.dropFirst(2).joined(separator: " "))" }
+            return tool
+        }
+    }
+
     /// Ce que Claude veut faire, en une ligne lisible (commande, fichier, motif...).
     static func summary(_ input: JSONValue?) -> String {
         guard let input else { return "" }
-        for key in ["command", "file_path", "path", "url", "pattern", "description"] {
+        for key in ["command", "file_path", "path", "url", "query", "pattern", "prompt", "description"] {
             if let value = input[key]?.stringValue, !value.isEmpty { return value }
         }
         return ""

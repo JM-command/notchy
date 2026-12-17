@@ -50,6 +50,7 @@ public final class SessionStore: @unchecked Sendable {
         if let c = p.cwd { s.cwd = c }
         if let tp = p.transcriptPath { s.transcriptPath = tp }
         if let pid { s.hookParentPid = pid }
+        if let ws = p.cmuxWorkspaceId, let surface = p.cmuxSurfaceId { s.cmuxWorkspaceId = ws; s.cmuxSurfaceId = surface }
         s.lastActivity = t
         return s
     }
@@ -73,25 +74,33 @@ public final class SessionStore: @unchecked Sendable {
             s.state = .working
             s.lastUserPrompt = p.prompt
             s.currentTool = nil
+            s.lastMessage = nil  // l'ancien message (notification, fin de tour) n'est plus d'actualité
         case .preToolUse:
             // Un hook « * » non bloquant arrive en parallèle du hook de question : ne pas écraser l'attente.
-            if !hasPendingLocked(session: s.id) { s.state = .working; s.currentTool = p.toolName }
+            if !hasPendingLocked(session: s.id) {
+                s.state = .working
+                s.currentTool = p.toolName
+                // « Claude needs your permission » : périmé dès que Claude reprend.
+                if s.lastMessageIsNotification { s.lastMessage = nil; s.lastMessageIsNotification = false }
+            }
             if provider == .codex, p.isCodexUserInputTool {
                 s.state = .waitingInput
                 inputNeeded = true
             }
         case .postToolUse:
+            // L'outil a tourné : la demande a été traitée ailleurs (terminal). On retire sa carte.
+            events += cancelHandledElsewhereLocked(p, session: s.id)
             if !hasPendingLocked(session: s.id) { s.state = .working; s.currentTool = nil }
         case .permissionRequest:
             break  // géré par beginPermission quand une réponse est attendue
         case .notification:
-            if let m = p.message { s.lastMessage = m }
+            if let m = p.message { s.lastMessage = m; s.lastMessageIsNotification = true }
             if p.notificationType == "idle_prompt", !hasPendingLocked(session: s.id) { s.state = .waitingInput }
         case .stop:
             events += cancelPendingLocked(session: s.id)
             s.state = .idle
             s.currentTool = nil
-            if let m = p.lastAssistantMessage { s.lastMessage = m }
+            if let m = p.lastAssistantMessage { s.lastMessage = m; s.lastMessageIsNotification = false }
             finished = true
         case .sessionEnd:
             events += cancelPendingLocked(session: s.id)
@@ -130,7 +139,7 @@ public final class SessionStore: @unchecked Sendable {
         byId[s.id] = s
 
         let req = PendingPermission(id: UUID().uuidString, sessionId: s.id, provider: provider, toolName: p.toolName,
-                                    toolInput: p.toolInput, cwd: p.cwd ?? s.cwd, requestedAt: t)
+                                    toolInput: p.toolInput, cwd: p.cwd ?? s.cwd, requestedAt: t, toolUseId: p.toolUseId)
         pending[req.id] = req
         let ticket = PermissionTicket(id: req.id, cancelled: .cancelled)
         tickets[req.id] = ticket
@@ -152,7 +161,7 @@ public final class SessionStore: @unchecked Sendable {
         s.currentTool = p.toolName
         byId[s.id] = s
         let q = PendingQuestion(id: UUID().uuidString, sessionId: s.id, provider: provider, cwd: p.cwd ?? s.cwd,
-                                questions: items, requestedAt: t)
+                                questions: items, requestedAt: t, toolUseId: p.toolUseId)
         questions[q.id] = q
         let ticket = QuestionTicket(id: q.id, cancelled: .cancelled)
         questionTickets[q.id] = ticket
@@ -236,6 +245,19 @@ public final class SessionStore: @unchecked Sendable {
     }
 
     // MARK: Interne (verrou tenu)
+
+    /// Demandes de cette session que le PostToolUse `p` vient de régler : même `tool_use_id` si connu,
+    /// sinon même outil.
+    private func cancelHandledElsewhereLocked(_ p: HookPayload, session id: String) -> [StoreEvent] {
+        func matches(_ toolUseId: String?, _ toolName: String?) -> Bool {
+            if let a = p.toolUseId, let b = toolUseId { return a == b }
+            return toolName != nil && toolName == p.toolName
+        }
+        let perms = pending.values.filter { $0.sessionId == id && matches($0.toolUseId, $0.toolName) }
+        let qs = p.isAskUserQuestion
+            ? questions.values.filter { $0.sessionId == id && matches($0.toolUseId, "AskUserQuestion") } : []
+        return perms.flatMap { cancelLocked(requestId: $0.id) } + qs.flatMap { cancelQuestionLocked(questionId: $0.id) }
+    }
 
     private func hasPendingLocked(session id: String) -> Bool {
         pending.values.contains { $0.sessionId == id } || questions.values.contains { $0.sessionId == id }

@@ -310,8 +310,10 @@ struct ContentView: View {
                         self.isHovering = false
                     }
 
-                    // Permission ou question en attente : fermeture manuelle seulement.
-                    if self.vm.notchState == .open, !SessionsController.shared.hasPendingInteraction {
+                    // Une demande en attente reste dans l'onglet Sessions : la notch se ferme quand même,
+                    // pour ne pas masquer l'écran (elle se rouvre à la prochaine demande).
+                    // Pendant une sélection de capture, l'overlay passe sous le pointeur : la notch reste ouverte pour pouvoir être capturée.
+                    if self.vm.notchState == .open && !CaptureModule.shared.isSelecting {
                         self.vm.close()
                     }
                 }
@@ -345,7 +347,7 @@ struct ContentView: View {
     }
 
     private func handleUpGesture(translation: CGFloat, phase: NSEvent.Phase) {
-        guard vm.notchState == .open, !SessionsController.shared.hasPendingInteraction else { return }
+        guard vm.notchState == .open else { return }
 
         withAnimation(animationSpring) {
             gestureProgress = (translation / Defaults[.gestureSensitivity]) * -20

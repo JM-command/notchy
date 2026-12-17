@@ -24,9 +24,32 @@ struct DynamicNotchApp: App {
             systemImage: recording.isOn ? "record.circle.fill" : "rectangle.topthird.inset.filled",
             isInserted: Binding(get: { showMenuBarIcon || recording.isOn }, set: { showMenuBarIcon = $0 })
         ) {
+            // Comme CleanShot : chaque capture avec sa touche affichée.
+            Button("Capturer une zone") { CaptureModule.shared.run(.image) }
+                .keyboardShortcut(.captureArea)
+            Button("Capturer l'écran entier") { CaptureModule.shared.runFullscreen() }
+                .keyboardShortcut(.captureFullscreen)
+            Button("Capturer du texte") { CaptureModule.shared.run(.text) }
+                .keyboardShortcut(.captureText)
+            Button("Capture défilante") { CaptureModule.shared.runScroll() }
+                .keyboardShortcut(.captureScroll)
+            Button("Enregistrer l'écran") { RecorderModule.shared.toggle() }
+                .keyboardShortcut(.recorderToggle)
+            Divider()
+            // Comme Presentify.
+            Button("Dessiner à l'écran") { ScreenToolsModule.shared.controller.perform(.toggleDraw) }
+                .keyboardShortcut(.screenDraw)
+            Button("Spotlight") { ScreenToolsModule.shared.controller.perform(.toggleSpotlight) }
+                .keyboardShortcut(.screenSpotlight)
+            Button("Zoom") { ScreenToolsModule.shared.controller.perform(.toggleZoom) }
+                .keyboardShortcut(.screenZoom)
+            Button("Surligner le curseur") { ScreenToolsModule.shared.controller.perform(.toggleHighlight) }
+                .keyboardShortcut(.screenHighlight)
+            Divider()
             Button(recording.isOn ? "Arrêter le mode enregistrement" : "Mode enregistrement") {
                 RecordingMode.shared.toggle()
             }
+            .keyboardShortcut(.toggleRecordingMode)
             Divider()
             Button("Réglages") {
                 DispatchQueue.main.async {
@@ -400,6 +423,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         migrateShortcutsToOptionLetters()
+        migrateShortcutsToCleanShotPresentify()
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()

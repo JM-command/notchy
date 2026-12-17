@@ -2,6 +2,21 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
+## [0.12.0] - 2026-12-17
+
+### Sessions Claude, captures et raccourcis
+
+- **Ajouté**: Focus cmux exact : clic sur une session ou « Répondre au terminal » ramène le bon espace de travail et le bon panneau (AppleScript cmux)
+- **Ajouté**: Capture plein écran ⇧⌘3, copiée directement dans le presse-papier comme ⇧⌘4
+- **Ajouté**: Menu de la barre complet : captures, enregistrement, outils d'écran, avec leurs raccourcis
+- **Modifié**: Raccourcis alignés sur CleanShot (⇧⌘3/4/5) et Presentify (⌃A, ⌃S, ⌃L, ⌃Z, ⌃X), migration auto des raccourcis non modifiés
+- **Modifié**: Titre d'une session = ta dernière demande, projet et statut en dessous
+- **Corrigé**: Cartes AskUserQuestion vides ou en double, demandes non effacées quand on répond au terminal
+- **Corrigé**: Les touches des outils d'écran (dessin, spotlight, zoom) ne réagissaient pas
+- **Corrigé**: Échap pendant la sélection de zone partait au terminal actif
+- **Corrigé**: L'island ouverte apparaît dans les captures et reste ouverte pendant la sélection
+- **Corrigé**: La notch ne restait plus bloquée ouverte
+
 ## [0.11.9] - 2026-11-01 19:10
 
 ### Phase 27 : Header cohérent

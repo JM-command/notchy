@@ -105,6 +105,49 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertTrue(store.pendingPermissions().isEmpty)
         XCTAssertNotEqual(store.session(id: "s1")?.state, .waitingPermission)
     }
+
+    func testPostToolUseClearsPermissionAnsweredInTerminal() {
+        let store = SessionStore()
+        let bash = store.beginPermission(hook("PermissionRequest", ["tool_name": .string("Bash"), "tool_use_id": .string("t1")]))
+        _ = store.beginPermission(hook("PermissionRequest", ["tool_name": .string("Bash"), "tool_use_id": .string("t2")]))
+        store.apply(hook("PostToolUse", ["tool_name": .string("Bash"), "tool_use_id": .string("t1")]))
+        XCTAssertEqual(bash.wait(timeout: 0.1), .cancelled)
+        XCTAssertEqual(store.pendingPermissions().map(\.toolUseId), ["t2"])
+    }
+
+    func testPostToolUseClearsQuestionAnsweredInTerminal() {
+        let store = SessionStore()
+        let input: JSONValue = .object(["questions": .array([.object(["question": .string("Q ?"), "options": .array([.object(["label": .string("A")])])])])])
+        XCTAssertNotNil(store.beginQuestion(hook("PreToolUse", ["tool_name": .string("AskUserQuestion"), "tool_input": input])))
+        store.apply(hook("PostToolUse", ["tool_name": .string("AskUserQuestion")]))
+        XCTAssertTrue(store.pendingQuestions().isEmpty)
+        XCTAssertEqual(store.session(id: "s1")?.state, .working)
+    }
+
+    func testCmuxLocationKeptOnSession() {
+        let store = SessionStore()
+        store.apply(hook("UserPromptSubmit", ["prompt": .string("go"),
+            HookPayload.cmuxKey: .object(["workspace": .string("W1"), "surface": .string("S1")])]))
+        XCTAssertEqual(store.session(id: "s1")?.cmuxWorkspaceId, "W1")
+        XCTAssertEqual(store.session(id: "s1")?.cmuxSurfaceId, "S1")
+    }
+
+    func testNotificationMessageClearedWhenClaudeResumes() {
+        let store = SessionStore()
+        store.apply(hook("Notification", ["message": .string("Claude needs your permission")]))
+        XCTAssertEqual(store.session(id: "s1")?.lastMessageIsNotification, true)
+        store.apply(hook("PreToolUse", ["tool_name": .string("Bash")]))
+        XCTAssertNil(store.session(id: "s1")?.lastMessage)
+        store.apply(hook("Stop", ["last_assistant_message": .string("Fini")]))
+        store.apply(hook("UserPromptSubmit", ["prompt": .string("suite")]))
+        XCTAssertNil(store.session(id: "s1")?.lastMessage)
+    }
+
+    func testAskUserQuestionPermissionRequestNeedsNoResponse() {
+        let p = hook("PermissionRequest", ["tool_name": .string("AskUserQuestion")])
+        XCTAssertFalse(Envelope.needsResponse(p, provider: .claude))
+        XCTAssertTrue(Envelope.needsResponse(hook("PermissionRequest", ["tool_name": .string("Bash")]), provider: .claude))
+    }
 }
 
 final class EventBox: @unchecked Sendable {

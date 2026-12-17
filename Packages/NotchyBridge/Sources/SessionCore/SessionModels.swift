@@ -14,10 +14,14 @@ public struct Session: Equatable, Sendable, Identifiable {
     public var cwd: String?
     public var state: SessionState
     public var lastMessage: String?
+    public var lastMessageIsNotification = false
     public var lastUserPrompt: String?
     public var currentTool: String?
     public var transcriptPath: String?
     public var hookParentPid: Int32?
+    /// Panneau cmux de la session (variables CMUX_* du hook), pour le focus au clic.
+    public var cmuxWorkspaceId: String?
+    public var cmuxSurfaceId: String?
     public var startedAt: Date
     public var lastActivity: Date
 
@@ -35,6 +39,8 @@ public struct PendingPermission: Equatable, Sendable, Identifiable {
     public var toolInput: JSONValue?
     public var cwd: String?
     public var requestedAt: Date
+    /// `tool_use_id` du hook : relie la demande à son PostToolUse (réponse donnée dans le terminal).
+    public var toolUseId: String? = nil
 }
 
 public struct QuestionOption: Equatable, Sendable {
@@ -57,6 +63,7 @@ public struct PendingQuestion: Equatable, Sendable, Identifiable {
     public var cwd: String?
     public var questions: [QuestionItem]
     public var requestedAt: Date
+    public var toolUseId: String? = nil
 
     /// Extrait les questions de `tool_input` (format AskUserQuestion). `nil` si rien d'exploitable.
     static func parse(_ input: JSONValue?) -> [QuestionItem]? {

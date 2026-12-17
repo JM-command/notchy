@@ -71,6 +71,9 @@ final class CaptureModule: ObservableObject {
         KeyboardShortcuts.onKeyDown(for: .captureArea) { [weak self] in
             Task { @MainActor in self?.run(.image) }
         }
+        KeyboardShortcuts.onKeyDown(for: .captureFullscreen) { [weak self] in
+            Task { @MainActor in self?.runFullscreen() }
+        }
         KeyboardShortcuts.onKeyDown(for: .captureText) { [weak self] in
             Task { @MainActor in self?.run(.text) }
         }
@@ -85,6 +88,10 @@ final class CaptureModule: ObservableObject {
             Task { @MainActor in self?.scrollSession?.cancel() }
         }
         KeyboardShortcuts.disable(.scrollFinish, .scrollCancel)
+        KeyboardShortcuts.onKeyDown(for: .captureCancel) { [weak self] in
+            Task { @MainActor in self?.overlay.cancel() }
+        }
+        KeyboardShortcuts.disable(.captureCancel)
     }
 
     func stop() {
@@ -92,7 +99,7 @@ final class CaptureModule: ObservableObject {
         started = false
         overlay.cancel()
         scrollSession?.cancel()
-        KeyboardShortcuts.disable(.captureArea, .captureText, .captureScroll, .scrollFinish, .scrollCancel)
+        KeyboardShortcuts.disable(.captureArea, .captureFullscreen, .captureText, .captureScroll, .scrollFinish, .scrollCancel, .captureCancel)
         items = []
         Self.clearTemp()
     }
@@ -103,14 +110,34 @@ final class CaptureModule: ObservableObject {
         guard started, !isSelecting else { return }
         isSelecting = true
         notice = nil
+        KeyboardShortcuts.enable(.captureCancel)
         Task {
-            defer { isSelecting = false }
-            guard let selection = await overlay.select() else { return }
+            defer { isSelecting = false; KeyboardShortcuts.disable(.captureCancel) }
+            let picked = await overlay.select()
+            KeyboardShortcuts.disable(.captureCancel)
+            guard let selection = picked else { return }
             do {
                 // L'overlay est retiré avant la capture ; il est de toute façon exclu (sharingType none).
                 try? await Task.sleep(for: .milliseconds(80))
                 let image = try await ScreenGrabber.grab(viewRect: selection.rect, on: selection.screen)
                 await ingest(image, mode: mode)
+            } catch {
+                notice = error.localizedDescription
+                onResult?()
+            }
+        }
+    }
+
+    /// Plein écran : l'écran sous le pointeur, sans sélection.
+    func runFullscreen() {
+        guard started, !isSelecting else { return }
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
+        notice = nil
+        Task {
+            do {
+                let image = try await ScreenGrabber.grab(viewRect: CGRect(origin: .zero, size: screen.frame.size), on: screen)
+                await ingest(image, mode: .image)
             } catch {
                 notice = error.localizedDescription
                 onResult?()

@@ -14,6 +14,7 @@ enum SessionFocus {
     @MainActor
     @discardableResult
     static func focus(_ session: Session) -> Bool {
+        if focusCmux(session) { return true }
         if let pid = session.hookParentPid,
            let host = HostResolver.resolve(pid: pid, table: SystemProcessTable(), appInfo: guiBundle),
            let app = NSRunningApplication(processIdentifier: host.appPid) {
@@ -24,6 +25,40 @@ enum SessionFocus {
             return true
         }
         return openProjectFolder(session.cwd)
+    }
+
+    /// cmux : sélectionne l'espace de travail et le panneau exacts via AppleScript.
+    /// La CLI de cmux refuse les appels venant d'un process qui n'est pas lancé dans cmux (socket « cmux only »).
+    @MainActor
+    private static func focusCmux(_ session: Session) -> Bool {
+        guard let ws = session.cmuxWorkspaceId, let surface = session.cmuxSurfaceId,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.cmuxterm.app").first
+        else { return false }
+        app.activate()
+        runAppleScript(cmuxFocusScript(workspace: ws, surface: surface))
+        return true
+    }
+
+    static func cmuxFocusScript(workspace: String, surface: String) -> String {
+        let ws = workspace.replacingOccurrences(of: "\"", with: "")
+        let sf = surface.replacingOccurrences(of: "\"", with: "")
+        return """
+        tell application id "com.cmuxterm.app"
+          repeat with w in windows
+            repeat with t in tabs of w
+              if id of t is "\(ws)" then
+                select tab t
+                try
+                  focus (first terminal of t whose id is "\(sf)")
+                on error
+                  activate window w
+                end try
+                return
+              end if
+            end repeat
+          end repeat
+        end tell
+        """
     }
 
     /// Bundle id si `pid` est une app graphique normale (pas un helper Electron ni un daemon).

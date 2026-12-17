@@ -51,6 +51,13 @@ final class ScreenToolsModule: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        // Les touches passent par KeyboardShortcuts, comme les captures : les raccourcis Carbon
+        // du package ne se déclenchaient pas dans l'app (dessin, spotlight, zoom restaient muets).
+        for (action, name) in Self.names {
+            KeyboardShortcuts.onKeyDown(for: name) { [weak self] in
+                Task { @MainActor in self?.controller.perform(action) }
+            }
+        }
         syncHotkeys()
     }
 
@@ -59,6 +66,7 @@ final class ScreenToolsModule: ObservableObject {
         started = false
         controller.deactivate()
         controller.removeHotkeys()
+        Self.names.forEach { KeyboardShortcuts.removeHandler(for: $0.1) }
     }
 
     /// Reconstruit les raccourcis depuis KeyboardShortcuts. Un raccourci identique à un autre
@@ -78,12 +86,16 @@ final class ScreenToolsModule: ObservableObject {
                 missing.insert(action)
             }
         }
+        // Désactive dans KeyboardShortcuts ceux qui doublonnent le mode enregistrement.
+        for (action, name) in Self.names {
+            if missing.contains(action) { KeyboardShortcuts.disable(name) } else { KeyboardShortcuts.enable(name) }
+        }
+        // Le contrôleur ne garde que son Échap de secours pendant le dessin.
         var config = settings.hotkeys
-        config.bindings = bindings
+        config.bindings = [:]
         settings.hotkeys = config
-        let result = controller.installHotkeys()
-        let refused = Set(result.filter { !$0.value }.map(\.key))
-        unavailable = missing.union(refused)
+        controller.installHotkeys()
+        unavailable = missing
     }
 
     func shortcutName(for action: ScreenToolAction) -> KeyboardShortcuts.Name {

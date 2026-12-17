@@ -25,8 +25,14 @@ public enum BridgeClient {
 
     /// Retourne les octets à écrire sur stdout, ou `nil` pour ne rien écrire.
     public static func run(stdin: Data, options: Options) -> Data? {
-        guard !stdin.isEmpty, let payload = try? JSONDecoder().decode(JSONValue.self, from: stdin),
-              case .object = payload else { return nil }
+        guard !stdin.isEmpty, let decoded = try? JSONDecoder().decode(JSONValue.self, from: stdin),
+              case .object(var fields) = decoded else { return nil }
+        // Session lancée dans cmux : on note son panneau pour que le clic dans la notch y ramène.
+        let env = ProcessInfo.processInfo.environment
+        if let ws = env["CMUX_WORKSPACE_ID"], let surface = env["CMUX_SURFACE_ID"], !ws.isEmpty, !surface.isEmpty {
+            fields[HookPayload.cmuxKey] = .object(["workspace": .string(ws), "surface": .string(surface)])
+        }
+        let payload = JSONValue.object(fields)
 
         let provider = AgentProvider(source: options.source)
         let expects = Envelope.needsResponse(HookPayload(json: payload), provider: provider)

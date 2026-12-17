@@ -76,9 +76,11 @@ final class SessionsController: ObservableObject {
         store.answer(questionId: question.id, answers: answers)
     }
 
-    /// Renvoie la question au terminal (Claude Code la posera lui-même).
+    /// Renvoie la question au terminal (Claude Code la posera lui-même) et y amène l'utilisateur.
     func dismiss(_ question: PendingQuestion) {
+        let session = session(id: question.sessionId)
         store.cancelQuestion(questionId: question.id)
+        if let session { focus(session) }
     }
 
     /// Une permission ou une question attend l'utilisateur : la notch ne se ferme pas à la sortie du pointeur.

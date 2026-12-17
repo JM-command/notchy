@@ -36,7 +36,8 @@ public struct Envelope: Codable, Equatable, Sendable {
     /// Codex n'a aucun mécanisme de réponse à une question : jamais de blocage pour elles.
     public static func needsResponse(_ hook: HookPayload, provider: AgentProvider) -> Bool {
         switch hook.event {
-        case .permissionRequest: return true
+        // AskUserQuestion passe par le hook de question (PreToolUse) : pas de carte de permission en double.
+        case .permissionRequest: return !(provider == .claude && hook.isAskUserQuestion)
         case .preToolUse: return provider == .claude && hook.isAskUserQuestion
         default: return false
         }
@@ -115,6 +116,10 @@ public struct HookPayload: Equatable, Sendable {
     /// Outil de question de Codex (nom non confirmé par la doc des hooks) : notification seulement.
     public var isCodexUserInputTool: Bool { toolName == "request_user_input" }
     public var prompt: String? { str("prompt") }
+    /// Ajouté par le bridge (pas par Claude) quand la session tourne dans cmux.
+    public static let cmuxKey = "notchy_cmux"
+    public var cmuxWorkspaceId: String? { raw[Self.cmuxKey]?["workspace"]?.stringValue }
+    public var cmuxSurfaceId: String? { raw[Self.cmuxKey]?["surface"]?.stringValue }
     public var message: String? { str("message") }
     public var notificationType: String? { str("notification_type") }
     public var lastAssistantMessage: String? { str("last_assistant_message") }
