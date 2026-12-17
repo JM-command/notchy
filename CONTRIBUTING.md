@@ -1,133 +1,83 @@
-# Contributing
+# Contribuer à Notchy
 
-Thank you for taking the time to contribute! ❤️
+Merci de vouloir aider. Notchy est un projet perso maintenu par une seule personne, sur son temps libre : les réponses peuvent prendre quelques jours. Toute aide compte, du simple signalement de bug à la pull request.
 
-These guidelines help streamline the contribution process for everyone involved. By following them, you'll make it easier for maintainers to review your work and collaborate with you effectively.
+## Signaler un bug ou proposer une idée
 
-You can contribute in many ways: writing code, improving documentation, reporting bugs, requesting features, or creating tutorials and blog posts. Every contribution, large or small, helps make Boring Notch better.
+- Ouvre une [issue](https://github.com/JM-command/notchy/issues/new/choose) avec le bon modèle (Bug ou Idée).
+- Une issue par sujet. Cherche d'abord si elle existe déjà.
+- Une faille de sécurité ne va jamais dans une issue publique : voir [SECURITY.md](SECURITY.md).
 
-## Table of Contents
+Le projet est en français, mais les issues et PR en anglais sont bienvenues.
 
-- [Localizations](#localizations)
-- [Contributing Code](#contributing-code)
-  - [Before You Start](#before-you-start)
-  - [Setting Up Your Environment](#setting-up-your-environment)
-  - [Making Changes](#making-changes)
-  - [Pull Requests](#pull-requests)
-<!-- - [Code Style Guidelines](#code-style-guidelines) -->
-- [Reporting Bugs](#reporting-bugs)
-- [Feature Requests](#feature-requests)
-- [Getting Help](#getting-help)
+## Préparer son environnement
 
-## Localizations
+Prérequis : macOS 14 ou plus, Xcode récent, un Mac Apple Silicon.
 
-Please submit all translations to [Crowdin](https://crowdin.com/project/boring-notch). New strings added to the `dev` branch from code changes will sync automatically to Crowdin, and Crowdin will automatically open a new PR with translations to allow us to integrate them.
+```bash
+git clone https://github.com/JM-command/notchy.git
+cd notchy
+open boringNotch.xcodeproj   # schéma boringNotch, produit Notchy.app
+```
 
-## Contributing Code
+Le projet garde les noms hérités de Boring Notch (`boringNotch.xcodeproj`, dossier `boringNotch/`). C'est voulu, pour faciliter la reprise de correctifs en amont.
 
-### Before You Start
+### Signature et permissions macOS
 
-- **Check existing issues**: Before creating a new issue or starting work, search existing issues to avoid duplicates.
-- **Discuss major changes**: For significant features or major changes, please open an issue first to discuss your approach with maintainers and the community.
-<!-- - **Review the code style**: Familiarize yourself with our code style guidelines below to ensure consistency. -->
+Notchy demande l'enregistrement de l'écran, l'accessibilité et l'automatisation. macOS lie ces permissions à la signature de l'app : une signature ad hoc qui change à chaque build les fait sauter.
 
-> [!IMPORTANT]
-> All code contributions must be based on the `dev` branch, not `main`. Documentation changes should be based on `main` instead.
+Pour garder les permissions entre deux builds, crée dans ton trousseau un certificat de signature de code auto-signé nommé `Notchy Local Signing`, puis re-signe après chaque installation :
 
-### Setting Up Your Environment
+```bash
+codesign --force --deep --sign "Notchy Local Signing" --preserve-metadata=entitlements /Applications/Notchy.app
+```
 
-1. **Fork the repository**: Click the "Fork" button at the top of the repository page to create your own copy.
+`Scripts/make-dmg.sh` produit le DMG Release (`dist/Notchy.dmg`) et utilise ce certificat s'il existe.
 
-2. **Clone your fork**:
-   ```bash
-   git clone https://github.com/{your-username}/boring.notch.git
-   cd boring.notch
-   ```
-   Replace `{your-username}` with your GitHub username.
+### Structure
 
-3. **Switch to the `dev` branch**:
-   ```bash
-   git checkout dev
-   ```
-   All code contributions must be based on the `dev` branch, not `main`. Documentation changes should be based on `main` instead.
+| Dossier | Contenu |
+|---|---|
+| `boringNotch/` | L'app : notch, réglages, modules, barre des menus |
+| `Packages/NotchyBridge` | Le bridge appelé par les hooks Claude Code et Codex, le socket, le modèle des sessions |
+| `Packages/NotchyCapture` | Capture d'écran, OCR, capture défilante |
+| `Packages/NotchyRecorder` | Enregistreur vidéo et GIF |
+| `Packages/ScreenTools` | Spotlight, zoom, dessin, surlignage |
+| `Packages/NotchyDepot` | Dépôt de fichiers |
+| `Packages/NotchyCat` | Le chat et le moniteur système |
 
-5. **Create a new feature branch**:
-   ```bash
-   git checkout -b feature/{your-feature-name}
-   ```
-   Replace `{your-feature-name}` with a descriptive name. Use lowercase letters, numbers, and hyphens only (e.g., `feature/add-dark-mode` or `fix/notification-crash`).
+### Tests
 
-### Making Changes
+```bash
+cd Packages/NotchyBridge && swift test
+cd Packages/NotchyCapture && swift test
+cd Packages/NotchyCat && swift test
+```
 
-1. **Make your changes**: Implement your feature or bug fix. Write clean, well-documented code <!-- following the project's style guidelines. -->
+La CI GitHub lance ces trois suites sur chaque pull request.
 
-2. **Test your changes**: Ensure your changes work as expected and don't break existing functionality.
+Pour les captures du site, un build Debug lancé avec `NOTCHY_DEMO=1` affiche des données fictives.
 
-3. **Commit your changes**:
-   ```bash
-   git add .
-   git commit -m "Add descriptive commit message"
-   ```
-   Write clear, concise commit messages that explain what your changes do and why.
+## Proposer une pull request
 
-4. **Keep your branch up to date**:
-   Regularly sync your branch with the latest changes from the `dev` branch to avoid conflicts.
+1. Forke le dépôt et crée une branche depuis `main` (`fix/...`, `feat/...`).
+2. Garde la PR petite et centrée sur un seul sujet.
+3. Vérifie que ça compile, que les tests passent et que tu as testé à la main.
+4. Ajoute une ligne au `CHANGELOG.md` si le changement se voit côté utilisateur.
+5. Remplis le modèle de PR.
 
-5. **Push to your fork**:
-   ```bash
-   git push origin feature/{your-feature-name}
-   ```
+`main` est protégée : tout passe par une pull request.
 
-### Pull Requests
+### Règles du dépôt
 
-1. **Create a pull request**: Go to the original repository and click "New Pull Request." Select your feature branch and set the base branch to `dev`.
+- Aucune clé, aucun token, aucun `.env`, aucune donnée perso dans le code ou les commits.
+- Pas de télémétrie, pas d'appel réseau vers un serveur tiers. Notchy reste 100 % local.
+- Code repris d'un autre projet : seulement sous licence compatible GPL-3.0, avec la source et la licence ajoutées dans `THIRD_PARTY_LICENSES` et la section Crédits du README.
 
-2. **Write a detailed description**: Your PR should include:
-   - A clear title summarizing the changes
-   - A detailed description of what was changed and why
-   - Reference to any related issues (e.g., "Fixes #123" or "Relates to #456")
-   - Screenshots or screen recordings for UI changes
+## Licence des contributions
 
-3. **Respond to feedback**: Maintainers may request changes.
+Notchy est sous licence GPL-3.0. En proposant une contribution, tu acceptes qu'elle soit publiée sous cette licence.
 
-4. **Be patient**: Reviews take time. Maintainers will get to your PR as soon as they can.
+## Code de conduite
 
-<!-- ## Code Style Guidelines
-
-- Follow the existing code style and conventions used in the project
-- Write clear, self-documenting code with meaningful variable and function names
-- Add comments for complex logic or non-obvious implementations
-- Ensure your code is properly formatted before committing
-- Remove any debugging code, console logs, or commented-out code before submitting -->
-
-## Reporting Bugs
-
-When reporting bugs, please include:
-
-- A clear, descriptive title
-- Steps to reproduce the issue
-- Expected behavior vs. actual behavior
-- Screenshots or error messages if applicable
-- Your environment details (OS version, app version, etc.)
-
-## Feature Requests
-
-Feature requests are welcome! Please:
-
-- Check if the feature has already been requested
-- Clearly describe the feature and its use case
-- Explain why this feature would be valuable to users
-- Be open to discussion and alternative approaches
-
-## Getting Help
-
-If you need help or have questions:
-
-- Check the project documentation
-- Search existing issues for similar questions
-- Open a new issue with the "question" label
-- Join our [community Discord server](https://discord.com/servers/boring-notch-1269588937320566815)
-
----
-
-Thank you for contributing to Boring Notch! Your efforts help make this project better for everyone. 🎉
+La participation au projet suit le [code de conduite](CODE_OF_CONDUCT.md).

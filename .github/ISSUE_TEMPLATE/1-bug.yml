@@ -1,0 +1,74 @@
+name: Bug
+description: Quelque chose ne marche pas comme prévu.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce bug. Un bug par issue. Vérifie d'abord qu'il n'existe pas déjà.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module concerné
+      options:
+        - Sessions (Claude Code, Codex)
+        - Quotas et usage
+        - Dépôt
+        - Capture
+        - Enregistreur
+        - Outils d'écran
+        - Chat et moniteur système
+        - Notch, réglages ou barre des menus
+        - Installation ou permissions
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe
+      description: Décris le problème et les étapes pour le reproduire. Une capture ou une vidéo aide beaucoup.
+      placeholder: "1. J'ouvre...\n2. Je clique sur...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ce que tu attendais
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Notchy
+      description: Barre des menus, puis À propos.
+      placeholder: "0.12.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Version de macOS et Mac
+      placeholder: "macOS 26.3, MacBook Pro M3"
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal utilisé (pour les sessions)
+      placeholder: "cmux, Terminal, iTerm2, Ghostty..."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou crash
+      description: Retire toute donnée perso (chemins, noms, tokens) avant de coller.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vérifications
+      options:
+        - label: Je n'ai qu'une seule copie de Notchy installée.
+          required: true
+        - label: Ping Island ou une autre app de notch n'envoie pas les mêmes hooks en parallèle.

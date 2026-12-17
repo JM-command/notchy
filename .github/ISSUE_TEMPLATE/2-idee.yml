@@ -1,0 +1,29 @@
+name: Idée ou amélioration
+description: Propose une fonctionnalité ou une amélioration.
+title: "[Idée] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Le besoin
+      description: Quel problème veux-tu régler ? Pourquoi c'est utile ?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Ta proposition
+      description: Comment tu l'imagines. Une maquette ou une app qui le fait déjà, c'est bienvenu.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: Je veux bien ouvrir une pull request pour ça.

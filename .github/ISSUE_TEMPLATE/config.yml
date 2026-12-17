@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://notchy.irixiagroup.ch/docs
+    about: Installation, raccourcis, permissions et dépannage.
+  - name: Faille de sécurité
+    url: https://github.com/JM-command/notchy/security/advisories/new
+    about: Signale-la en privé, pas dans une issue publique.

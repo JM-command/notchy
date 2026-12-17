@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: swift test (${{ matrix.package }})
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [NotchyBridge, NotchyCapture, NotchyCat]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        working-directory: Packages/${{ matrix.package }}
+        run: swift test
