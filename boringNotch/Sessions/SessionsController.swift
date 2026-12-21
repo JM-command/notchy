@@ -30,7 +30,7 @@ final class SessionsController: ObservableObject {
     /// Appelé après un clic réussi sur une session : l'AppDelegate ferme la notch.
     var onSessionFocused: (() -> Void)?
 
-    private let store = SessionStore()
+    private var store = SessionStore()
     private var server: HookSocketServer?
     private var flashTask: Task<Void, Never>?
 
@@ -62,6 +62,11 @@ final class SessionsController: ObservableObject {
         server?.stop()
         server = nil
         store.setEventHandler(nil)
+        // Sans hooks on ne voit plus les sessions finir : on repart de zéro, chacune revient à son prochain événement.
+        store = SessionStore()
+        sessions = []
+        pending = []
+        questions = []
     }
 
     func resolve(_ request: PendingPermission, allow: Bool) {

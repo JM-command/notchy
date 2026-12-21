@@ -15,6 +15,7 @@ import ScreenTools
 struct DynamicNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Default(.menubarIcon) var showMenuBarIcon
+    @Default(.islandEnabled) private var islandEnabled
     @ObservedObject private var recording = RecordingMode.shared
     @Environment(\.openWindow) var openWindow
 
@@ -22,8 +23,11 @@ struct DynamicNotchApp: App {
         MenuBarExtra(
             "Notchy",
             systemImage: recording.isOn ? "record.circle.fill" : "rectangle.topthird.inset.filled",
-            isInserted: Binding(get: { showMenuBarIcon || recording.isOn }, set: { showMenuBarIcon = $0 })
+            isInserted: Binding(get: { showMenuBarIcon || recording.isOn || !islandEnabled }, set: { showMenuBarIcon = $0 })
         ) {
+            // Coupe la notch et les demandes de Claude Code et Codex, garde captures et outils d'écran.
+            Button(islandEnabled ? "Couper l'island" : "Rallumer l'island") { islandEnabled.toggle() }
+            Divider()
             // Comme CleanShot : chaque capture avec sa touche affichée.
             Button("Capturer une zone") { CaptureModule.shared.run(.image) }
                 .keyboardShortcut(.captureArea)
@@ -50,6 +54,7 @@ struct DynamicNotchApp: App {
                 RecordingMode.shared.toggle()
             }
             .keyboardShortcut(.toggleRecordingMode)
+            .disabled(!islandEnabled && !recording.isOn)
             Divider()
             Button("Réglages") {
                 DispatchQueue.main.async {
@@ -94,13 +99,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Démarre ou arrête chaque module selon ses réglages.
     @MainActor
     private func applyModules() {
-        if Defaults[.moduleSessions] { SessionsController.shared.start() } else { SessionsController.shared.stop() }
-        if Defaults[.moduleUsage] { UsageStore.shared.start() } else { UsageStore.shared.stop() }
+        // Island coupée : seuls captures, enregistreur et outils d'écran tournent. Les hooks ne trouvent plus
+        // le socket et rendent la main au terminal.
+        let island = Defaults[.islandEnabled]
+        if !island { closeAllNotches() }
+        if island, Defaults[.moduleSessions] { SessionsController.shared.start() } else { SessionsController.shared.stop() }
+        if island, Defaults[.moduleUsage] { UsageStore.shared.start() } else { UsageStore.shared.stop() }
         RecorderModule.shared.onResult = { [weak self] in self?.openNotchForRecorder() }
         if Defaults[.moduleRecorder] { RecorderModule.shared.start() } else { RecorderModule.shared.stop() }
-        if Defaults[.moduleChat] { CatController.shared.start() } else { CatController.shared.stop() }
+        if island, Defaults[.moduleChat] { CatController.shared.start() } else { CatController.shared.stop() }
         if Defaults[.moduleScreenTools] { ScreenToolsModule.shared.start() } else { ScreenToolsModule.shared.stop() }
-        if Defaults[.moduleDepot] {
+        if island, Defaults[.moduleDepot] {
             DepotController.shared.start()
             depotWatcher.onEnter = { [weak self] screen in self?.openNotchForDrag(on: screen) }
             depotWatcher.onEnd = { [weak self] in self?.closeNotchesOpenedByDrag() }
@@ -243,7 +252,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     func openNotchForPermission() {
         // Pendant l'enregistrement la notch est retirée de l'écran : la demande reste en attente.
-        guard !RecordingMode.shared.isOn else { return }
+        guard !RecordingMode.shared.isOn, Defaults[.islandEnabled] else { return }
         coordinator.currentView = .sessions
         let targets: [BoringViewModel]
         if Defaults[.showOnAllDisplays] {
@@ -260,6 +269,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Une capture est prête : la notch s'ouvre sur l'onglet Capture (écran principal en multi-écrans).
     @MainActor
     func openNotchForCapture() {
+        guard Defaults[.islandEnabled] else {
+            // L'image est déjà dans le presse-papiers : seule une erreur mérite d'être montrée.
+            if let notice = CaptureModule.shared.notice { showAlertWithoutIsland(notice) }
+            return
+        }
         guard !RecordingMode.shared.isOn else { return }
         coordinator.currentView = .capture
         let targets: [BoringViewModel]
@@ -274,10 +288,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Island coupée : les erreurs normalement affichées dans la notch passent par une alerte.
+    @MainActor
+    func showAlertWithoutIsland(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Notchy"
+        alert.informativeText = message
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
     /// Un contenu glissé entre dans la zone de la notch : elle s'ouvre sur l'onglet Dépôt.
     @MainActor
     func openNotchForDrag(on screen: NSScreen) {
-        guard !RecordingMode.shared.isOn, let uuid = screen.displayUUID else { return }
+        guard !RecordingMode.shared.isOn, Defaults[.islandEnabled], let uuid = screen.displayUUID else { return }
         let target: BoringViewModel?
         if Defaults[.showOnAllDisplays] {
             target = viewModels[uuid]
@@ -400,7 +424,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 .environmentObject(viewModel)
         )
 
-        if !RecordingMode.shared.isOn { window.orderFrontRegardless() }
+        if !RecordingMode.shared.isOn, Defaults[.islandEnabled] { window.orderFrontRegardless() }
         NotchSpaceManager.shared.notchSpace.windows.insert(window)
 
         return window
@@ -427,7 +451,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         SessionsController.shared.onPermissionRequested = { [weak self] in self?.openNotchForPermission() }
         SessionsController.shared.onSessionFocused = { [weak self] in self?.closeAllNotches() }
         applyModules()
-        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, .moduleRecorder, .moduleCapture, options: [])
+        Defaults.publisher(keys: .moduleSessions, .moduleUsage, .moduleChat, .moduleScreenTools, .moduleDepot, .moduleRecorder, .moduleCapture, .islandEnabled, options: [])
             .sink { [weak self] _ in Task { @MainActor in self?.applyModules() } }
             .store(in: &moduleObservers)
 
@@ -499,7 +523,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in
             Task { [weak self] in
-                guard let self = self else { return }
+                guard let self = self, Defaults[.islandEnabled] else { return }
 
                 let mouseLocation = NSEvent.mouseLocation
 

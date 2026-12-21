@@ -19,6 +19,11 @@ struct GeneralPage: View {
     var body: some View {
         Form {
             PageHeader(tab: .general)
+            Section {
+                Defaults.Toggle("Afficher l'island", key: .islandEnabled)
+            } footer: {
+                HelpText("Coupée, la notch disparaît et les demandes de Claude Code et Codex restent dans le terminal. Captures, enregistreur et outils d'écran continuent de marcher.")
+            }
             Section("Démarrage") {
                 LaunchAtLogin.Toggle("Lancer Notchy à l'ouverture de session")
                 Defaults.Toggle("Afficher l'icône dans la barre de menu", key: .menubarIcon)

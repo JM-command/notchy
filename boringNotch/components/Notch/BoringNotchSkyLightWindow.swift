@@ -88,13 +88,20 @@ class BoringNotchSkyLightWindow: NSPanel {
             .dropFirst()
             .sink { [weak self] on in self?.updateRecordingVisibility(recording: on) }
             .store(in: &observers)
+        // Island coupée ou rallumée depuis la barre de menu.
+        Defaults.publisher(.islandEnabled, options: [])
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateRecordingVisibility(recording: MainActor.assumeIsolated { RecordingMode.shared.isOn })
+            }
+            .store(in: &observers)
     }
     
     /// `sharingType = .none` est ignoré par la capture d'écran macOS (vérifié avec `screencapture` sur macOS 26) :
     /// pendant l'enregistrement on retire donc réellement la fenêtre de l'écran.
     func updateRecordingVisibility(recording: Bool) {
         updateSharingType(recording: recording)
-        if recording {
+        if recording || !Defaults[.islandEnabled] {
             orderOut(nil)
         } else {
             orderFrontRegardless()
