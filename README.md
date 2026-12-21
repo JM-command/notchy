@@ -91,7 +91,7 @@ Pour les captures du site, un build Debug lancé avec `NOTCHY_DEMO=1` affiche de
 
 ## Statut
 
-Version 0.12.0. Testé par son auteur, pas à grande échelle : attends-toi à des défauts. Les changements sont dans le [CHANGELOG](CHANGELOG.md).
+Version 0.13.0. Testé par son auteur, pas à grande échelle : attends-toi à des défauts. Les changements sont dans le [CHANGELOG](CHANGELOG.md).
 
 ## Contribuer
 

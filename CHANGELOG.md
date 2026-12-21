@@ -2,7 +2,9 @@
 
 Toutes les modifications notables de Notchy sont documentées ici.
 
-## [Non publié]
+## [0.13.0] - 2026-12-21
+
+### Couper l'island
 
 - **Ajouté**: « Couper l'island » dans le menu de la barre et les Réglages : la notch, les sessions et demandes Claude Code / Codex, les quotas, le chat et le dépôt s'arrêtent, les captures, l'enregistreur et les outils d'écran restent actifs
 
