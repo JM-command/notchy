@@ -34,6 +34,9 @@ extension Defaults.Keys {
     static let hideFromScreenRecording = Key<Bool>("hideFromScreenRecording", default: false)
 
     // MARK: Modules
+    /// Faux : la notch disparaît et tout ce qui vit dedans s'arrête (sessions et hooks, quotas, chat, dépôt).
+    /// Captures, enregistreur et outils d'écran restent actifs.
+    static let islandEnabled = Key<Bool>("islandEnabled", default: true)
     static let moduleSessions = Key<Bool>("moduleSessions", default: true)
     static let moduleUsage = Key<Bool>("moduleUsage", default: true)
     static let moduleDepot = Key<Bool>("moduleDepot", default: true)

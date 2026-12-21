@@ -473,6 +473,15 @@ extension AppDelegate {
     /// Fin d'enregistrement : la notch s'ouvre sur l'onglet Enregistreur pour montrer le fichier.
     @MainActor
     func openNotchForRecorder() {
+        guard Defaults[.islandEnabled] else {
+            // Pas de notch pour montrer le résultat : le fichier s'affiche dans le Finder.
+            if let url = RecorderModule.shared.finishedURL {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } else if case .failed(let message) = RecorderModule.shared.state {
+                showAlertWithoutIsland(message)
+            }
+            return
+        }
         guard !RecordingMode.shared.isOn else { return }
         coordinator.currentView = .recorder
         let targets: [BoringViewModel]
